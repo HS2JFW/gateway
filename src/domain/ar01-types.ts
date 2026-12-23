@@ -3,10 +3,37 @@
  */
 
 export type ApplicationStatus =
-  | "pending"
-  | "reviewing"
-  | "approved"
-  | "rejected";
+  | "submitted"
+  | "association_approved"
+  | "association_rejected"
+  | "license_issued"
+  | "nbtc_rejected";
+
+export interface StationLicenseInfo {
+  licenseNumber: string;
+  stationCallsign: string;
+  assignedFrequency: string;
+  ctcssTone: string;
+  licensedDate: string;
+  licenseExpireDate: string;
+  fileName: string; // stored filename in /app/data/licenses/
+  originalFileName: string;
+  mimeType: string;
+  issuedBy: string;
+  issuedAt: string;
+  lastEmailSentAt: string;
+  lastEmailRecipients: string[];
+}
+
+export interface ApplicationEvent {
+  id: number;
+  referenceCode: string;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  detail: string;
+  createdAt: string;
+}
 
 export type LocationConsent = "agree" | "disagree";
 
@@ -131,13 +158,31 @@ export interface Ar01AssociationSection {
 export interface StationApplicationRecord {
   id: number;
   referenceCode: string;
+  applicantUserId: number | null;
   status: ApplicationStatus;
   payload: Ar01FormPayload;
   association: Ar01AssociationSection;
+  license: StationLicenseInfo | null;
   adminNote: string;
   createdAt: string;
   updatedAt: string;
 }
+
+export const EMPTY_LICENSE_INFO: StationLicenseInfo = {
+  licenseNumber: "",
+  stationCallsign: "",
+  assignedFrequency: "",
+  ctcssTone: "",
+  licensedDate: "",
+  licenseExpireDate: "",
+  fileName: "",
+  originalFileName: "",
+  mimeType: "",
+  issuedBy: "",
+  issuedAt: "",
+  lastEmailSentAt: "",
+  lastEmailRecipients: [],
+};
 
 export const EMPTY_ASSOCIATION_SECTION: Ar01AssociationSection = {
   documentNumber: "",
@@ -171,10 +216,11 @@ export const APPLICATION_REASON_LABELS: Record<ApplicationReasonOption, string> 
   };
 
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
-  pending: "รอตรวจสอบ",
-  reviewing: "กำลังพิจารณา",
-  approved: "อนุมัติแล้ว",
-  rejected: "ไม่อนุมัติ",
+  submitted: "รอสมาคมฯ ตรวจสอบ",
+  association_approved: "สมาคมฯ อนุมัติแล้ว / รอ กสทช.",
+  association_rejected: "สมาคมฯ ไม่อนุมัติ",
+  license_issued: "ออกใบอนุญาตแล้ว",
+  nbtc_rejected: "กสทช. ไม่อนุมัติ",
 };
 
 const THAI_MONTHS_FULL = [
@@ -224,6 +270,12 @@ export function validateAr01Payload(
   }
   if (!p.mobilePhone?.trim()) {
     return { ok: false, error: "ส่วนที่ 2: กรุณากรอกหมายเลขโทรศัพท์เคลื่อนที่" };
+  }
+  if (!p.email?.trim() || !p.email.includes("@")) {
+    return {
+      ok: false,
+      error: "ส่วนที่ 2: กรุณากรอก E-mail ที่ถูกต้อง (ใช้สำหรับรับสำเนาใบอนุญาต)",
+    };
   }
   if (!p.stationProvince?.trim()) {
     return { ok: false, error: "ส่วนที่ 3: กรุณากรอกจังหวัดที่ตั้งของสถานี" };

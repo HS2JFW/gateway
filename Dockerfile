@@ -25,7 +25,7 @@ ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 RUN apk add --no-cache chromium nss freetype harfbuzz ca-certificates ttf-freefont \
   && addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 nextjs \
-  && mkdir -p /app/data/coverage \
+  && mkdir -p /app/data/coverage /app/data/licenses \
   && chown -R nextjs:nodejs /app/data
 
 COPY --from=builder /app/public ./public

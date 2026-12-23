@@ -63,3 +63,15 @@ _Avoid_: Submitter, requester, user, owner
 **Closedown Coordinator**:
 An emergency contact listed in Section 6 of a **Station Application** who can shut down the **Gateway Station** within a stated response time.
 _Avoid_: Emergency contact, shutdown admin, operator
+
+**Control Association**:
+A provincial Amateur Radio association designated to review, endorse (Sections 9–10), and approve **Station Applications** for its assigned province(s).
+_Avoid_: Club, provincial admin, reviewer, association user
+
+**NBTC Officer**:
+An authorized NBTC staff member who reviews endorsed **Station Applications**, issues the **Station License**, and triggers license distribution.
+_Avoid_: Regulator, officer, staff, approver
+
+**Station License**:
+The official license document (PDF/image) and license metadata issued by an **NBTC Officer** for an approved **Gateway Station**.
+_Avoid_: Permit file, certificate, attachment

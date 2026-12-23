@@ -305,6 +305,14 @@ export function GatewayExplorer({
             <span className="hidden sm:inline">ยื่นแบบ AR-01</span>
           </Link>
 
+          <Link
+            href="/login"
+            className="h-8 inline-flex items-center px-2.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+            title="เข้าสู่ระบบสำหรับผู้ขอ, สมาคมฯ และ กสทช."
+          >
+            เข้าสู่ระบบ
+          </Link>
+
           <button
             type="button"
             onClick={toggleTheme}

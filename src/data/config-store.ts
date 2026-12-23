@@ -43,6 +43,26 @@ export interface PublicSiteConfig {
   publicColumns: PublicColumnsConfig;
 }
 
+export interface StoredSmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  encryptedPass: string | null;
+  fromName: string;
+  fromEmail: string;
+  nbtcNotifyEmail: string;
+  adminNotifyEmail: string;
+}
+
+export interface StoredOAuthConfig {
+  publicBaseUrl: string;
+  googleClientId: string;
+  encryptedGoogleClientSecret: string | null;
+  lineChannelId: string;
+  encryptedLineChannelSecret: string | null;
+}
+
 export interface StoredSystemConfig extends PublicSiteConfig {
   sheets: {
     spreadsheetId: string;
@@ -55,6 +75,8 @@ export interface StoredSystemConfig extends PublicSiteConfig {
     ttlSeconds: number;
     mismatchThresholdKm: number;
   };
+  smtp: StoredSmtpConfig;
+  oauth: StoredOAuthConfig;
   updatedAt: string | null;
 }
 
@@ -70,6 +92,24 @@ export interface AdminSafeConfigView extends PublicSiteConfig {
   cache: {
     ttlSeconds: number;
     mismatchThresholdKm: number;
+  };
+  smtp: {
+    host: string;
+    port: number;
+    secure: boolean;
+    user: string;
+    hasPassword: boolean;
+    fromName: string;
+    fromEmail: string;
+    nbtcNotifyEmail: string;
+    adminNotifyEmail: string;
+  };
+  oauth: {
+    publicBaseUrl: string;
+    googleClientId: string;
+    hasGoogleSecret: boolean;
+    lineChannelId: string;
+    hasLineSecret: boolean;
   };
   updatedAt: string | null;
 }
@@ -162,6 +202,25 @@ function getDefaultConfig(): StoredSystemConfig {
       ttlSeconds: Number.isFinite(envTtl) && envTtl >= 10 ? envTtl : 300,
       mismatchThresholdKm: 100,
     },
+    smtp: {
+      host: process.env.SMTP_HOST?.trim() || "",
+      port: Number(process.env.SMTP_PORT) || 587,
+      secure: process.env.SMTP_SECURE === "true",
+      user: process.env.SMTP_USER?.trim() || "",
+      encryptedPass: null,
+      fromName: process.env.SMTP_FROM_NAME?.trim() || "GatewayMap",
+      fromEmail: process.env.SMTP_FROM_EMAIL?.trim() || "",
+      nbtcNotifyEmail: process.env.NBTC_NOTIFY_EMAIL?.trim() || "",
+      adminNotifyEmail: process.env.ADMIN_NOTIFY_EMAIL?.trim() || "",
+    },
+    oauth: {
+      publicBaseUrl:
+        process.env.PUBLIC_BASE_URL?.trim() || "https://gateway.myham.club",
+      googleClientId: process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() || "",
+      encryptedGoogleClientSecret: null,
+      lineChannelId: process.env.LINE_LOGIN_CHANNEL_ID?.trim() || "",
+      encryptedLineChannelSecret: null,
+    },
     updatedAt: null,
   };
 }
@@ -207,6 +266,14 @@ export function getEffectiveConfig(): StoredSystemConfig {
     cache: {
       ...defaults.cache,
       ...(saved.cache ?? {}),
+    },
+    smtp: {
+      ...defaults.smtp,
+      ...(saved.smtp ?? {}),
+    },
+    oauth: {
+      ...defaults.oauth,
+      ...(saved.oauth ?? {}),
     },
     updatedAt: saved.updatedAt ?? null,
   };
@@ -306,7 +373,92 @@ export function getAdminSafeConfigView(): AdminSafeConfigView {
       serviceAccountSource: source,
     },
     cache: cfg.cache,
+    smtp: {
+      host: cfg.smtp.host,
+      port: cfg.smtp.port,
+      secure: cfg.smtp.secure,
+      user: cfg.smtp.user,
+      hasPassword: Boolean(
+        cfg.smtp.encryptedPass || process.env.SMTP_PASS?.trim(),
+      ),
+      fromName: cfg.smtp.fromName,
+      fromEmail: cfg.smtp.fromEmail,
+      nbtcNotifyEmail: cfg.smtp.nbtcNotifyEmail,
+      adminNotifyEmail: cfg.smtp.adminNotifyEmail,
+    },
+    oauth: {
+      publicBaseUrl: cfg.oauth.publicBaseUrl,
+      googleClientId: cfg.oauth.googleClientId,
+      hasGoogleSecret: Boolean(
+        cfg.oauth.encryptedGoogleClientSecret ||
+          process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim(),
+      ),
+      lineChannelId: cfg.oauth.lineChannelId,
+      hasLineSecret: Boolean(
+        cfg.oauth.encryptedLineChannelSecret ||
+          process.env.LINE_LOGIN_CHANNEL_SECRET?.trim(),
+      ),
+    },
     updatedAt: cfg.updatedAt,
+  };
+}
+
+export function getDecryptedSmtpConfig(): {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  fromName: string;
+  fromEmail: string;
+  nbtcNotifyEmail: string;
+  adminNotifyEmail: string;
+} {
+  const cfg = getEffectiveConfig();
+  const pass =
+    (cfg.smtp.encryptedPass ? decryptSecret(cfg.smtp.encryptedPass) : null) ||
+    process.env.SMTP_PASS?.trim() ||
+    "";
+  return {
+    host: cfg.smtp.host,
+    port: cfg.smtp.port,
+    secure: cfg.smtp.secure,
+    user: cfg.smtp.user,
+    pass,
+    fromName: cfg.smtp.fromName || "GatewayMap",
+    fromEmail: cfg.smtp.fromEmail || cfg.smtp.user,
+    nbtcNotifyEmail: cfg.smtp.nbtcNotifyEmail,
+    adminNotifyEmail: cfg.smtp.adminNotifyEmail,
+  };
+}
+
+export function getDecryptedOAuthConfig(): {
+  publicBaseUrl: string;
+  googleClientId: string;
+  googleClientSecret: string;
+  lineChannelId: string;
+  lineChannelSecret: string;
+} {
+  const cfg = getEffectiveConfig();
+  return {
+    publicBaseUrl: (cfg.oauth.publicBaseUrl || "https://gateway.myham.club").replace(
+      /\/+$/,
+      "",
+    ),
+    googleClientId: cfg.oauth.googleClientId,
+    googleClientSecret:
+      (cfg.oauth.encryptedGoogleClientSecret
+        ? decryptSecret(cfg.oauth.encryptedGoogleClientSecret)
+        : null) ||
+      process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim() ||
+      "",
+    lineChannelId: cfg.oauth.lineChannelId,
+    lineChannelSecret:
+      (cfg.oauth.encryptedLineChannelSecret
+        ? decryptSecret(cfg.oauth.encryptedLineChannelSecret)
+        : null) ||
+      process.env.LINE_LOGIN_CHANNEL_SECRET?.trim() ||
+      "",
   };
 }
 
@@ -324,6 +476,27 @@ export interface AdminConfigUpdateInput {
   cache?: {
     ttlSeconds?: number;
     mismatchThresholdKm?: number;
+  };
+  smtp?: {
+    host?: string;
+    port?: number;
+    secure?: boolean;
+    user?: string;
+    password?: string; // write-only
+    clearPassword?: boolean;
+    fromName?: string;
+    fromEmail?: string;
+    nbtcNotifyEmail?: string;
+    adminNotifyEmail?: string;
+  };
+  oauth?: {
+    publicBaseUrl?: string;
+    googleClientId?: string;
+    googleClientSecret?: string; // write-only
+    clearGoogleSecret?: boolean;
+    lineChannelId?: string;
+    lineChannelSecret?: string; // write-only
+    clearLineSecret?: boolean;
   };
 }
 
@@ -428,6 +601,69 @@ export function saveAdminConfig(input: AdminConfigUpdateInput): AdminSafeConfigV
       mismatchThresholdKm: Number.isFinite(nextThreshold)
         ? nextThreshold
         : current.cache.mismatchThresholdKm,
+    },
+    smtp: {
+      host:
+        input.smtp?.host !== undefined
+          ? input.smtp.host.trim()
+          : current.smtp.host,
+      port:
+        input.smtp?.port !== undefined && Number.isFinite(Number(input.smtp.port))
+          ? Number(input.smtp.port)
+          : current.smtp.port,
+      secure:
+        input.smtp?.secure !== undefined
+          ? Boolean(input.smtp.secure)
+          : current.smtp.secure,
+      user:
+        input.smtp?.user !== undefined
+          ? input.smtp.user.trim()
+          : current.smtp.user,
+      encryptedPass: input.smtp?.clearPassword
+        ? null
+        : input.smtp?.password?.trim()
+          ? encryptSecret(input.smtp.password.trim())
+          : current.smtp.encryptedPass,
+      fromName:
+        input.smtp?.fromName !== undefined
+          ? input.smtp.fromName.trim()
+          : current.smtp.fromName,
+      fromEmail:
+        input.smtp?.fromEmail !== undefined
+          ? input.smtp.fromEmail.trim()
+          : current.smtp.fromEmail,
+      nbtcNotifyEmail:
+        input.smtp?.nbtcNotifyEmail !== undefined
+          ? input.smtp.nbtcNotifyEmail.trim()
+          : current.smtp.nbtcNotifyEmail,
+      adminNotifyEmail:
+        input.smtp?.adminNotifyEmail !== undefined
+          ? input.smtp.adminNotifyEmail.trim()
+          : current.smtp.adminNotifyEmail,
+    },
+    oauth: {
+      publicBaseUrl:
+        input.oauth?.publicBaseUrl !== undefined
+          ? input.oauth.publicBaseUrl.trim()
+          : current.oauth.publicBaseUrl,
+      googleClientId:
+        input.oauth?.googleClientId !== undefined
+          ? input.oauth.googleClientId.trim()
+          : current.oauth.googleClientId,
+      encryptedGoogleClientSecret: input.oauth?.clearGoogleSecret
+        ? null
+        : input.oauth?.googleClientSecret?.trim()
+          ? encryptSecret(input.oauth.googleClientSecret.trim())
+          : current.oauth.encryptedGoogleClientSecret,
+      lineChannelId:
+        input.oauth?.lineChannelId !== undefined
+          ? input.oauth.lineChannelId.trim()
+          : current.oauth.lineChannelId,
+      encryptedLineChannelSecret: input.oauth?.clearLineSecret
+        ? null
+        : input.oauth?.lineChannelSecret?.trim()
+          ? encryptSecret(input.oauth.lineChannelSecret.trim())
+          : current.oauth.encryptedLineChannelSecret,
     },
     updatedAt: new Date().toISOString(),
   };

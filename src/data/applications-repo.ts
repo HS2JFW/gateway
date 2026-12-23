@@ -1,17 +1,15 @@
 import crypto from "crypto";
-import path from "path";
-import { DatabaseSync } from "node:sqlite";
 import {
   EMPTY_ASSOCIATION_SECTION,
+  type ApplicationEvent,
   type ApplicationStatus,
   type Ar01AssociationSection,
   type Ar01FormPayload,
   type StationApplicationRecord,
+  type StationLicenseInfo,
 } from "@/domain/ar01-types";
-import { ensureDataDir, getDataDir } from "./data-dir";
-
-let dbInstance: DatabaseSync | null = null;
-let dbInstancePath = "";
+import { getAppDb } from "./db";
+import type { SessionUser } from "./session";
 
 const APPLY_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const APPLY_RATE_LIMIT_MAX = 5;
@@ -46,52 +44,6 @@ export function recordApplySubmission(ip: string): void {
   }
 }
 
-function getDbPath(): string {
-  return path.join(getDataDir(), "gateway.db");
-}
-
-function getDb(): DatabaseSync {
-  const targetPath = getDbPath();
-  if (dbInstance && dbInstancePath === targetPath) {
-    return dbInstance;
-  }
-  if (dbInstance) {
-    try {
-      dbInstance.close();
-    } catch {
-      // ignore close error
-    }
-  }
-
-  ensureDataDir();
-  const db = new DatabaseSync(targetPath);
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    CREATE TABLE IF NOT EXISTS station_applications (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      reference_code TEXT NOT NULL UNIQUE,
-      download_token_hash TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending',
-      applicant_name TEXT NOT NULL,
-      applicant_callsign TEXT NOT NULL,
-      station_province TEXT NOT NULL,
-      station_type TEXT NOT NULL,
-      reason TEXT NOT NULL,
-      payload_json TEXT NOT NULL,
-      association_json TEXT NOT NULL,
-      admin_note TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_station_apps_created ON station_applications(created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_station_apps_status ON station_applications(status);
-  `);
-
-  dbInstance = db;
-  dbInstancePath = targetPath;
-  return db;
-}
-
 function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
@@ -99,14 +51,24 @@ function hashToken(token: string): string {
 interface DbRow {
   id: number;
   reference_code: string;
+  applicant_user_id: number | null;
   download_token_hash: string;
   status: string;
   payload_json: string;
   association_json: string;
+  license_json: string;
   admin_note: string;
   created_at: string;
   updated_at: string;
 }
+
+const VALID_STATUSES: ApplicationStatus[] = [
+  "submitted",
+  "association_approved",
+  "association_rejected",
+  "license_issued",
+  "nbtc_rejected",
+];
 
 function rowToRecord(row: DbRow): StationApplicationRecord {
   const payload = JSON.parse(row.payload_json) as Ar01FormPayload;
@@ -114,29 +76,109 @@ function rowToRecord(row: DbRow): StationApplicationRecord {
     ...EMPTY_ASSOCIATION_SECTION,
     ...(JSON.parse(row.association_json) as Partial<Ar01AssociationSection>),
   };
+  let license: StationLicenseInfo | null = null;
+  try {
+    const parsedLic = JSON.parse(row.license_json || "{}") as Partial<StationLicenseInfo>;
+    if (parsedLic && (parsedLic.fileName || parsedLic.licenseNumber)) {
+      license = {
+        licenseNumber: parsedLic.licenseNumber ?? "",
+        stationCallsign: parsedLic.stationCallsign ?? "",
+        assignedFrequency: parsedLic.assignedFrequency ?? "",
+        ctcssTone: parsedLic.ctcssTone ?? "",
+        licensedDate: parsedLic.licensedDate ?? "",
+        licenseExpireDate: parsedLic.licenseExpireDate ?? "",
+        fileName: parsedLic.fileName ?? "",
+        originalFileName: parsedLic.originalFileName ?? "",
+        mimeType: parsedLic.mimeType ?? "",
+        issuedBy: parsedLic.issuedBy ?? "",
+        issuedAt: parsedLic.issuedAt ?? "",
+        lastEmailSentAt: parsedLic.lastEmailSentAt ?? "",
+        lastEmailRecipients: Array.isArray(parsedLic.lastEmailRecipients)
+          ? parsedLic.lastEmailRecipients
+          : [],
+      };
+    }
+  } catch {
+    license = null;
+  }
+
   const status = (
-    ["pending", "reviewing", "approved", "rejected"].includes(row.status)
+    VALID_STATUSES.includes(row.status as ApplicationStatus)
       ? row.status
-      : "pending"
+      : "submitted"
   ) as ApplicationStatus;
 
   return {
     id: row.id,
     referenceCode: row.reference_code,
+    applicantUserId: row.applicant_user_id ?? null,
     status,
     payload,
     association,
+    license,
     adminNote: row.admin_note ?? "",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
-export function createStationApplication(payload: Ar01FormPayload): {
+export function recordApplicationEvent(
+  referenceCode: string,
+  actorName: string,
+  actorRole: string,
+  action: string,
+  detail = "",
+): void {
+  const db = getAppDb();
+  db.prepare(`
+    INSERT INTO application_events (
+      reference_code, actor_name, actor_role, action, detail, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?)
+  `).run(
+    referenceCode,
+    actorName,
+    actorRole,
+    action,
+    detail,
+    new Date().toISOString(),
+  );
+}
+
+export function getApplicationEvents(referenceCode: string): ApplicationEvent[] {
+  const db = getAppDb();
+  const rows = db
+    .prepare(
+      "SELECT * FROM application_events WHERE reference_code = ? ORDER BY id DESC LIMIT 50",
+    )
+    .all(referenceCode.trim()) as unknown as {
+    id: number;
+    reference_code: string;
+    actor_name: string;
+    actor_role: string;
+    action: string;
+    detail: string;
+    created_at: string;
+  }[];
+
+  return rows.map((r) => ({
+    id: r.id,
+    referenceCode: r.reference_code,
+    actorName: r.actor_name,
+    actorRole: r.actor_role,
+    action: r.action,
+    detail: r.detail,
+    createdAt: r.created_at,
+  }));
+}
+
+export function createStationApplication(
+  payload: Ar01FormPayload,
+  applicantUserId: number | null = null,
+): {
   record: StationApplicationRecord;
   downloadToken: string;
 } {
-  const db = getDb();
+  const db = getAppDb();
   const now = new Date().toISOString();
   const yearBe = new Date().getFullYear() + 543;
   const downloadToken = crypto.randomBytes(24).toString("base64url");
@@ -151,17 +193,16 @@ export function createStationApplication(payload: Ar01FormPayload): {
   const randomSuffix = crypto.randomBytes(2).toString("hex").toUpperCase();
   const referenceCode = `AR01-${yearBe}-${String(nextSeq).padStart(4, "0")}-${randomSuffix}`;
 
-  const stmt = db.prepare(`
+  db.prepare(`
     INSERT INTO station_applications (
-      reference_code, download_token_hash, status,
+      reference_code, applicant_user_id, download_token_hash, status,
       applicant_name, applicant_callsign, station_province,
-      station_type, reason, payload_json, association_json,
+      station_type, reason, payload_json, association_json, license_json,
       admin_note, created_at, updated_at
-    ) VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, '', ?, ?)
-  `);
-
-  stmt.run(
+    ) VALUES (?, ?, ?, 'submitted', ?, ?, ?, ?, ?, ?, ?, '{}', '', ?, ?)
+  `).run(
     referenceCode,
+    applicantUserId,
     tokenHash,
     payload.applicantName,
     payload.applicantCallsign,
@@ -172,6 +213,14 @@ export function createStationApplication(payload: Ar01FormPayload): {
     JSON.stringify(EMPTY_ASSOCIATION_SECTION),
     now,
     now,
+  );
+
+  recordApplicationEvent(
+    referenceCode,
+    `${payload.applicantName} (${payload.applicantCallsign})`,
+    "applicant",
+    "submitted",
+    `ยื่นแบบคำขอ AR-01 จังหวัด${payload.stationProvince}`,
   );
 
   const created = db
@@ -187,7 +236,7 @@ export function createStationApplication(payload: Ar01FormPayload): {
 export function getStationApplicationByRef(
   referenceCode: string,
 ): { record: StationApplicationRecord; tokenHash: string } | null {
-  const db = getDb();
+  const db = getAppDb();
   const row = db
     .prepare("SELECT * FROM station_applications WHERE reference_code = ?")
     .get(referenceCode.trim()) as unknown as DbRow | undefined;
@@ -211,11 +260,61 @@ export function verifyApplicationDownloadToken(
 }
 
 export function listStationApplications(): StationApplicationRecord[] {
-  const db = getDb();
+  const db = getAppDb();
   const rows = db
     .prepare("SELECT * FROM station_applications ORDER BY created_at DESC, id DESC")
     .all() as unknown as DbRow[];
   return rows.map(rowToRecord);
+}
+
+export function listApplicationsForUser(
+  user: SessionUser,
+): StationApplicationRecord[] {
+  const all = listStationApplications();
+  switch (user.role) {
+    case "admin":
+      return all;
+    case "control_association":
+      return all.filter((r) =>
+        user.assignedProvinces.includes(r.payload.stationProvince),
+      );
+    case "nbtc_officer":
+      return all.filter((r) =>
+        ["association_approved", "license_issued", "nbtc_rejected"].includes(
+          r.status,
+        ),
+      );
+    case "applicant":
+    default:
+      return all.filter(
+        (r) =>
+          (typeof user.id === "number" && r.applicantUserId === user.id) ||
+          (user.email &&
+            r.payload.email.toLowerCase() === user.email.toLowerCase()),
+      );
+  }
+}
+
+export function canUserViewApplication(
+  user: SessionUser,
+  record: StationApplicationRecord,
+): boolean {
+  if (user.role === "admin") return true;
+  if (user.role === "control_association") {
+    return user.assignedProvinces.includes(record.payload.stationProvince);
+  }
+  if (user.role === "nbtc_officer") {
+    return ["association_approved", "license_issued", "nbtc_rejected"].includes(
+      record.status,
+    );
+  }
+  return (
+    (typeof user.id === "number" && record.applicantUserId === user.id) ||
+    Boolean(
+      user.email &&
+        record.payload.email.toLowerCase() === user.email.toLowerCase(),
+    )
+  );
 }
 
 export function updateStationApplicationReview(
@@ -224,6 +323,7 @@ export function updateStationApplicationReview(
     status?: ApplicationStatus;
     adminNote?: string;
     association?: Partial<Ar01AssociationSection>;
+    license?: StationLicenseInfo | null;
   },
 ): StationApplicationRecord | null {
   const existing = getStationApplicationByRef(referenceCode);
@@ -236,17 +336,20 @@ export function updateStationApplicationReview(
     ...existing.record.association,
     ...(patch.association ?? {}),
   };
+  const nextLicense =
+    patch.license !== undefined ? patch.license : existing.record.license;
   const now = new Date().toISOString();
 
-  const db = getDb();
+  const db = getAppDb();
   db.prepare(`
     UPDATE station_applications
-    SET status = ?, admin_note = ?, association_json = ?, updated_at = ?
+    SET status = ?, admin_note = ?, association_json = ?, license_json = ?, updated_at = ?
     WHERE reference_code = ?
   `).run(
     nextStatus,
     nextAdminNote,
     JSON.stringify(nextAssociation),
+    JSON.stringify(nextLicense ?? {}),
     now,
     existing.record.referenceCode,
   );
@@ -255,7 +358,7 @@ export function updateStationApplicationReview(
 }
 
 export function deleteStationApplication(referenceCode: string): boolean {
-  const db = getDb();
+  const db = getAppDb();
   const res = db
     .prepare("DELETE FROM station_applications WHERE reference_code = ?")
     .run(referenceCode.trim());

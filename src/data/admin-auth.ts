@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { getUserById } from "./users-repo";
 
 export const ADMIN_COOKIE_NAME = "gatewaymap_admin_session";
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -98,8 +99,34 @@ export function verifyAdminSessionToken(token: string | undefined): boolean {
 }
 
 export async function isAdminAuthenticated(): Promise<boolean> {
-  if (!isAdminConfigured()) return false;
   const cookieStore = await cookies();
+
+  // 1. Check break-glass env admin cookie
   const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
-  return verifyAdminSessionToken(token);
+  if (verifyAdminSessionToken(token)) return true;
+
+  // 2. Check DB user session promoted to admin role
+  const userToken = cookieStore.get("gatewaymap_user_session")?.value;
+  if (userToken) {
+    const parts = userToken.split(".");
+    if (parts.length === 5 && parts[0] === "u") {
+      const [, uidStr, expStr, nonce, sig] = parts;
+      const uid = Number(uidStr);
+      const exp = Number(expStr);
+      if (Number.isInteger(uid) && Number.isFinite(exp) && exp >= Date.now()) {
+        const expected = crypto
+          .createHmac("sha256", getSigningSecret())
+          .update(`u.${uidStr}.${expStr}.${nonce}`)
+          .digest("base64url");
+        const a = Buffer.from(sig);
+        const b = Buffer.from(expected);
+        if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+          const user = getUserById(uid);
+          if (user && user.active && user.role === "admin") return true;
+        }
+      }
+    }
+  }
+
+  return false;
 }

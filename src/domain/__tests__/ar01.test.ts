@@ -4,12 +4,17 @@ import path from "path";
 import { PDFDocument } from "pdf-lib";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  canUserViewApplication,
   createStationApplication,
   getStationApplicationByRef,
   listStationApplications,
   updateStationApplicationReview,
   verifyApplicationDownloadToken,
 } from "@/data/applications-repo";
+import {
+  updateUserByAdmin,
+  upsertSocialUser,
+} from "@/data/users-repo";
 import { generateAr01Pdf } from "@/domain/ar01-pdf";
 import { AR01_FREQUENCY_OPTIONS } from "@/domain/ar01-frequencies";
 import { validateAr01Payload, type Ar01FormPayload } from "@/domain/ar01-types";
@@ -150,16 +155,47 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     expect(verifyApplicationDownloadToken(fetched!.tokenHash, "wrong-token")).toBe(false);
 
     const updated = updateStationApplicationReview(record.referenceCode, {
-      status: "approved",
+      status: "association_approved",
       adminNote: "เอกสารครบถ้วน",
       association: {
         associationName: "สมาคมนักวิทยุสมัครเล่นแห่งประเทศไทยฯ",
         opinion: "เห็นควรอนุญาต",
       },
     });
-    expect(updated?.status).toBe("approved");
+    expect(updated?.status).toBe("association_approved");
     expect(updated?.association.opinion).toBe("เห็นควรอนุญาต");
     expect(listStationApplications().length).toBe(1);
+
+    // Test self-provisioned Social Login -> starts as applicant -> promoted to Control Association
+    const lineUser = upsertSocialUser({
+      provider: "line",
+      providerId: "U1234567890",
+      name: "สมาคมชลบุรี",
+      email: "chonburi@ham.example",
+    });
+    expect(lineUser.role).toBe("applicant");
+
+    const promoted = updateUserByAdmin(lineUser.id, {
+      role: "control_association",
+      assignedProvinces: ["ชลบุรี"],
+      associationName: "สมาคมวิทยุสมัครเล่นจังหวัดชลบุรี",
+    })!;
+    expect(promoted.role).toBe("control_association");
+    expect(
+      canUserViewApplication(
+        {
+          id: promoted.id,
+          email: promoted.email,
+          name: promoted.name,
+          callsign: promoted.callsign,
+          role: promoted.role,
+          assignedProvinces: promoted.assignedProvinces,
+          associationName: promoted.associationName,
+          associationEmail: promoted.associationEmail,
+        },
+        updated!,
+      ),
+    ).toBe(true);
 
     const pdfBytes = await generateAr01Pdf(updated!);
     expect(pdfBytes.length).toBeGreaterThan(15_000);

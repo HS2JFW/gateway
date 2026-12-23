@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   checkApplyRateLimit,
   createStationApplication,
+  recordApplicationEvent,
   recordApplySubmission,
 } from "@/data/applications-repo";
+import { notifyAssociationNewApplication } from "@/data/mailer";
+import { getCurrentSessionUser } from "@/data/session";
 import { validateAr01Payload } from "@/domain/ar01-types";
 
 export const dynamic = "force-dynamic";
@@ -49,8 +52,27 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { record, downloadToken } = createStationApplication(validated.data);
+    const sessionUser = await getCurrentSessionUser();
+    const applicantUserId =
+      sessionUser && typeof sessionUser.id === "number" ? sessionUser.id : null;
+
+    const { record, downloadToken } = createStationApplication(
+      validated.data,
+      applicantUserId,
+    );
     recordApplySubmission(ip);
+
+    // Notify provincial Control Association via email (non-blocking error handling)
+    const mailResult = await notifyAssociationNewApplication(record);
+    recordApplicationEvent(
+      record.referenceCode,
+      "System Mailer",
+      "system",
+      mailResult.sent ? "email_association_sent" : "email_association_skipped",
+      mailResult.sent
+        ? `ส่งอีเมลแจ้งสมาคมฯ: ${mailResult.recipients.join(", ")}`
+        : mailResult.error ?? "ไม่ได้ส่งอีเมล",
+    );
 
     return NextResponse.json(
       {

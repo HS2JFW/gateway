@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/data/admin-auth";
 import {
+  canUserViewApplication,
   getStationApplicationByRef,
   verifyApplicationDownloadToken,
 } from "@/data/applications-repo";
+import { getCurrentSessionUser } from "@/data/session";
 import { generateAr01Pdf } from "@/domain/ar01-pdf";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +20,13 @@ export async function GET(
   }
 
   const token = request.nextUrl.searchParams.get("token");
-  const isAdmin = await isAdminAuthenticated();
+  const sessionUser = await getCurrentSessionUser();
+  const hasRoleAccess = sessionUser
+    ? canUserViewApplication(sessionUser, found.record)
+    : false;
   const hasValidToken = verifyApplicationDownloadToken(found.tokenHash, token);
 
-  if (!isAdmin && !hasValidToken) {
+  if (!hasRoleAccess && !hasValidToken) {
     return NextResponse.json(
       { error: "ไม่มีสิทธิ์ดาวน์โหลดเอกสารนี้" },
       { status: 401 },

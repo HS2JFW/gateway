@@ -11,6 +11,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  KeyRound,
   LogOut,
   Map as MapIcon,
   Radar,
@@ -18,6 +19,7 @@ import {
   Save,
   Trash2,
   Upload,
+  Users,
 } from "lucide-react";
 import type {
   AdminSafeConfigView,
@@ -25,24 +27,33 @@ import type {
   ToggleableColumnKey,
 } from "@/data/config-store";
 import type { CoverageListItem } from "@/data/coverage-loader";
+import type { SessionUser } from "@/data/session";
+import { USER_ROLE_LABELS, type UserRecord } from "@/domain/user-types";
 import type { StationApplicationRecord } from "@/domain/ar01-types";
 import { getNetworkColor } from "@/domain/colors";
 import { stationsToCsv } from "@/domain/csv";
 import type { GatewayDataset } from "@/domain/types";
 import { AdminApplicationsTab } from "./AdminApplicationsTab";
+import { AdminAuthEmailTab } from "./AdminAuthEmailTab";
+import { AdminUsersTab } from "./AdminUsersTab";
 
 type AdminTab =
   | "sheets"
+  | "applications"
+  | "users"
+  | "auth_email"
   | "quality"
   | "coverage"
-  | "applications"
   | "appearance"
   | "columns";
 
 interface AdminDashboardProps {
+  currentUser: SessionUser;
   initialConfig: AdminSafeConfigView;
   initialCoverages: CoverageListItem[];
   initialApplications: StationApplicationRecord[];
+  initialUsers: UserRecord[];
+  provinces: string[];
   initialDataset: GatewayDataset | null;
   initialDatasetError: string | null;
 }
@@ -64,13 +75,19 @@ const COLUMN_LABELS: { key: ToggleableColumnKey; label: string; desc: string }[]
   ];
 
 export function AdminDashboard({
+  currentUser,
   initialConfig,
   initialCoverages,
   initialApplications,
+  initialUsers,
+  provinces,
   initialDataset,
   initialDatasetError,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<AdminTab>("sheets");
+  const isSuperAdmin = currentUser.role === "admin";
+  const [activeTab, setActiveTab] = useState<AdminTab>(
+    isSuperAdmin ? "applications" : "applications",
+  );
   const [config, setConfig] = useState<AdminSafeConfigView>(initialConfig);
   const [coverages, setCoverages] =
     useState<CoverageListItem[]>(initialCoverages);
@@ -300,8 +317,8 @@ export function AdminDashboard({
   };
 
   const handleLogout = async () => {
-    await fetch("/api/admin/logout", { method: "POST" });
-    window.location.reload();
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/login";
   };
 
   const inputClass =
@@ -320,34 +337,43 @@ export function AdminDashboard({
             <span>กลับหน้าแผนที่</span>
           </Link>
           <span className="text-slate-300 dark:text-slate-700">|</span>
-          <h1 className="text-sm sm:text-base font-bold">
-            GatewayMap Admin Console
+          <h1 className="text-sm sm:text-base font-bold truncate">
+            {isSuperAdmin
+              ? "GatewayMap Admin Console"
+              : USER_ROLE_LABELS[currentUser.role]}
           </h1>
+          <span className="hidden md:inline text-xs text-slate-500">
+            ({currentUser.name})
+          </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={!dataset?.stations.length}
-            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition"
-            title="ดาวน์โหลดข้อมูลสถานีทั้งหมดเป็น CSV (เฉพาะผู้ดูแลระบบ)"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Export CSV</span>
-          </button>
+          {isSuperAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={!dataset?.stations.length}
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition"
+                title="ดาวน์โหลดข้อมูลสถานีทั้งหมดเป็น CSV (เฉพาะผู้ดูแลระบบ)"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Export CSV</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={handleForceSync}
-            disabled={syncing}
-            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`}
-            />
-            <span>Force Sync</span>
-          </button>
+              <button
+                type="button"
+                onClick={handleForceSync}
+                disabled={syncing}
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`}
+                />
+                <span>Force Sync</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -387,32 +413,36 @@ export function AdminDashboard({
         )}
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {(
-            [
-              ["sheets", "Google Sheet", FileSpreadsheet],
-              ["applications", `คำขอ AR-01 (${initialApplications.length})`, FileText],
-              ["quality", `Cache & คุณภาพข้อมูล (${dirtyStations.length})`, Database],
-              ["coverage", `RF Coverage (${coverages.length})`, Radar],
-              ["appearance", "แผนที่ & หน้าเว็บ", MapIcon],
-              ["columns", "Public Columns", Columns3],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveTab(id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition ${
-                activeTab === id
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
+        {isSuperAdmin && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {(
+              [
+                ["applications", `คำขอ AR-01 (${initialApplications.length})`, FileText],
+                ["users", `ผู้ใช้ & สมาคมฯ (${initialUsers.length})`, Users],
+                ["auth_email", "SMTP & Social Login", KeyRound],
+                ["sheets", "Google Sheet", FileSpreadsheet],
+                ["quality", `Cache & คุณภาพข้อมูล (${dirtyStations.length})`, Database],
+                ["coverage", `RF Coverage (${coverages.length})`, Radar],
+                ["appearance", "แผนที่ & หน้าเว็บ", MapIcon],
+                ["columns", "Public Columns", Columns3],
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveTab(id)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition ${
+                  activeTab === id
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* TAB 1: Google Sheet Connection */}
         {activeTab === "sheets" && (
@@ -568,7 +598,26 @@ export function AdminDashboard({
         {/* TAB: AR-01 Applications */}
         {activeTab === "applications" && (
           <AdminApplicationsTab
+            currentUser={currentUser}
             initialItems={initialApplications}
+            onNotify={showToast}
+          />
+        )}
+
+        {/* TAB: Users & Associations */}
+        {isSuperAdmin && activeTab === "users" && (
+          <AdminUsersTab
+            initialUsers={initialUsers}
+            provinces={provinces}
+            onNotify={showToast}
+          />
+        )}
+
+        {/* TAB: SMTP & Social Login */}
+        {isSuperAdmin && activeTab === "auth_email" && (
+          <AdminAuthEmailTab
+            config={config}
+            onChangeConfig={setConfig}
             onNotify={showToast}
           />
         )}

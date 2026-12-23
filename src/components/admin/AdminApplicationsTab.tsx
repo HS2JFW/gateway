@@ -1,33 +1,49 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Download, FileText, Save, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Download,
+  FileCheck2,
+  FileText,
+  Mail,
+  Save,
+  Trash2,
+  Upload,
+  XCircle,
+} from "lucide-react";
+import type { SessionUser } from "@/data/session";
 import {
   APPLICATION_REASON_LABELS,
   APPLICATION_STATUS_LABELS,
   STATION_TYPE_LABELS,
   applicationsToCsv,
+  type ApplicationEvent,
   type ApplicationStatus,
   type StationApplicationRecord,
 } from "@/domain/ar01-types";
 
 interface AdminApplicationsTabProps {
+  currentUser: SessionUser;
   initialItems: StationApplicationRecord[];
   onNotify: (type: "success" | "error", text: string) => void;
 }
 
 const STATUS_BADGE: Record<ApplicationStatus, string> = {
-  pending:
+  submitted:
     "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800",
-  reviewing:
+  association_approved:
     "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/70 dark:text-blue-300 dark:border-blue-800",
-  approved:
+  association_rejected:
+    "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800",
+  license_issued:
     "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800",
-  rejected:
+  nbtc_rejected:
     "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800",
 };
 
 export function AdminApplicationsTab({
+  currentUser,
   initialItems,
   onNotify,
 }: AdminApplicationsTabProps) {
@@ -37,7 +53,17 @@ export function AdminApplicationsTab({
   const [selectedRef, setSelectedRef] = useState<string | null>(
     initialItems[0]?.referenceCode ?? null,
   );
-  const [saving, setSaving] = useState(false);
+  const [events, setEvents] = useState<ApplicationEvent[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  // License upload form draft
+  const [licNumber, setLicNumber] = useState("");
+  const [licCallsign, setLicCallsign] = useState("");
+  const [licFreq, setLicFreq] = useState("");
+  const [licCtcss, setLicCtcss] = useState("");
+  const [licDate, setLicDate] = useState("");
+  const [licExpire, setLicExpire] = useState("");
+  const [licFile, setLicFile] = useState<File | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -64,6 +90,40 @@ export function AdminApplicationsTab({
     [items, selectedRef],
   );
 
+  // Sync license draft & load events when selected application changes
+  useEffect(() => {
+    if (!selected) {
+      setEvents([]);
+      return;
+    }
+    setLicNumber(selected.license?.licenseNumber ?? "");
+    setLicCallsign(
+      selected.license?.stationCallsign || selected.payload.applicantCallsign,
+    );
+    setLicFreq(
+      selected.license?.assignedFrequency || selected.payload.expectedFrequency1,
+    );
+    setLicCtcss(selected.license?.ctcssTone ?? "");
+    setLicDate(selected.license?.licensedDate ?? "");
+    setLicExpire(selected.license?.licenseExpireDate ?? "");
+    setLicFile(null);
+
+    let cancelled = false;
+    fetch(
+      `/api/workflow/applications?ref=${encodeURIComponent(selected.referenceCode)}`,
+    )
+      .then((r) => r.json())
+      .then((d: { events?: ApplicationEvent[] }) => {
+        if (!cancelled) setEvents(d.events ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setEvents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected?.referenceCode, selected?.updatedAt]);
+
   const updateSelectedLocal = (
     updater: (r: StationApplicationRecord) => StationApplicationRecord,
   ) => {
@@ -75,23 +135,38 @@ export function AdminApplicationsTab({
     );
   };
 
-  const handleSaveReview = async () => {
+  const canDoAssociation =
+    currentUser.role === "admin" || currentUser.role === "control_association";
+  const canDoNbtc =
+    currentUser.role === "admin" || currentUser.role === "nbtc_officer";
+
+  const handleAssociationAction = async (
+    action: "save_draft" | "approve" | "reject",
+  ) => {
     if (!selected) return;
-    setSaving(true);
+    setBusy(true);
     try {
-      const res = await fetch("/api/admin/applications", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          referenceCode: selected.referenceCode,
-          status: selected.status,
-          adminNote: selected.adminNote,
-          association: selected.association,
-        }),
-      });
+      const res = await fetch(
+        `/api/workflow/applications/${encodeURIComponent(selected.referenceCode)}/association`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action,
+            association: {
+              ...selected.association,
+              associationName:
+                selected.association.associationName ||
+                currentUser.associationName,
+            },
+            reason: selected.association.opinion,
+            adminNote: selected.adminNote,
+          }),
+        },
+      );
       const data = await res.json();
       if (!res.ok) {
-        onNotify("error", data.error ?? "บันทึกไม่สำเร็จ");
+        onNotify("error", data.error ?? "ดำเนินการไม่สำเร็จ");
         return;
       }
       setItems((prev) =>
@@ -99,11 +174,120 @@ export function AdminApplicationsTab({
           i.referenceCode === selected.referenceCode ? data.record : i,
         ),
       );
-      onNotify("success", `บันทึกการพิจารณาคำขอ ${selected.referenceCode} แล้ว`);
+      if (action === "approve") {
+        const mailMsg = data.email?.sent
+          ? `และส่งอีเมลแจ้ง กสทช. (${data.email.recipients.join(", ")}) แล้ว`
+          : `(หมายเหตุอีเมล: ${data.email?.error ?? "ยังไม่ได้ตั้งค่า SMTP"})`;
+        onNotify("success", `สมาคมฯ อนุมัติคำขอแล้ว ${mailMsg}`);
+      } else if (action === "reject") {
+        onNotify("success", "บันทึกผลการไม่อนุมัติเรียบร้อยแล้ว");
+      } else {
+        onNotify("success", "บันทึกร่างส่วนที่ 9–10 เรียบร้อยแล้ว");
+      }
     } catch {
       onNotify("error", "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
     } finally {
-      setSaving(false);
+      setBusy(false);
+    }
+  };
+
+  const handleIssueLicense = async () => {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      const formData = new FormData();
+      if (licFile) formData.append("file", licFile);
+      formData.append("licenseNumber", licNumber);
+      formData.append("stationCallsign", licCallsign);
+      formData.append("assignedFrequency", licFreq);
+      formData.append("ctcssTone", licCtcss);
+      formData.append("licensedDate", licDate);
+      formData.append("licenseExpireDate", licExpire);
+
+      const res = await fetch(
+        `/api/workflow/applications/${encodeURIComponent(selected.referenceCode)}/license`,
+        { method: "POST", body: formData },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        onNotify("error", data.error ?? "ออกใบอนุญาตไม่สำเร็จ");
+        return;
+      }
+      setItems((prev) =>
+        prev.map((i) =>
+          i.referenceCode === selected.referenceCode ? data.record : i,
+        ),
+      );
+      setLicFile(null);
+      const mailMsg = data.email?.sent
+        ? `และส่งสำเนาใบอนุญาตไปยัง ${data.email.recipients.join(", ")} แล้ว`
+        : `(หมายเหตุอีเมล: ${data.email?.error ?? "ยังไม่ได้ตั้งค่า SMTP"})`;
+      onNotify("success", `บันทึกใบอนุญาตเรียบร้อยแล้ว ${mailMsg}`);
+    } catch {
+      onNotify("error", "ไม่สามารถออกใบอนุญาตได้");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResendLicenseEmail = async () => {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/workflow/applications/${encodeURIComponent(selected.referenceCode)}/license`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "resend_email" }),
+        },
+      );
+      const data = await res.json();
+      if (!data.ok) {
+        onNotify("error", data.email?.error ?? "ส่งอีเมลซ้ำไม่สำเร็จ");
+        return;
+      }
+      onNotify(
+        "success",
+        `ส่งอีเมลสำเนาใบอนุญาตซ้ำไปยัง ${data.email.recipients.join(", ")} สำเร็จ`,
+      );
+    } catch {
+      onNotify("error", "ส่งอีเมลซ้ำไม่สำเร็จ");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleNbtcReject = async () => {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/workflow/applications/${encodeURIComponent(selected.referenceCode)}/license`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "reject",
+            reason: selected.adminNote || "ไม่ผ่านการพิจารณาจาก กสทช.",
+          }),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        onNotify("error", data.error ?? "ดำเนินการไม่สำเร็จ");
+        return;
+      }
+      setItems((prev) =>
+        prev.map((i) =>
+          i.referenceCode === selected.referenceCode ? data.record : i,
+        ),
+      );
+      onNotify("success", "บันทึกผลการพิจารณาไม่อนุมัติเรียบร้อยแล้ว");
+    } catch {
+      onNotify("error", "ดำเนินการไม่สำเร็จ");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -174,28 +358,30 @@ export function AdminApplicationsTab({
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          disabled={filtered.length === 0}
-          className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>Export คำขอ CSV ({filtered.length})</span>
-        </button>
+        {currentUser.role === "admin" && (
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={filtered.length === 0}
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export คำขอ CSV ({filtered.length})</span>
+          </button>
+        )}
       </div>
 
-      {/* Master-Detail Layout */}
+      {/* Master-Detail */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* List */}
-        <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500">
             รายการคำขอ AR-01 ({filtered.length})
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[600px] overflow-y-auto">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[700px] overflow-y-auto">
             {filtered.length === 0 ? (
               <div className="px-4 py-10 text-center text-xs text-slate-500">
-                ยังไม่มีคำขอ AR-01 ในฐานข้อมูล
+                ยังไม่มีคำขอ AR-01 ในขอบเขตที่รับผิดชอบ
               </div>
             ) : (
               filtered.map((item) => (
@@ -211,20 +397,19 @@ export function AdminApplicationsTab({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono font-bold text-sm">
-                      {item.payload.applicantCallsign}
+                      {item.license?.stationCallsign || item.payload.applicantCallsign}
                     </span>
                     <span
-                      className={`text-[11px] px-2 py-0.5 rounded-full border ${STATUS_BADGE[item.status]}`}
+                      className={`text-[10px] px-2 py-0.5 rounded-full border ${STATUS_BADGE[item.status]}`}
                     >
                       {APPLICATION_STATUS_LABELS[item.status]}
                     </span>
                   </div>
                   <div className="text-xs text-slate-700 dark:text-slate-300 mt-0.5 truncate">
-                    {item.payload.applicantName} · {item.payload.stationProvince}
+                    {item.payload.applicantName} · จ.{item.payload.stationProvince}
                   </div>
                   <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                    {item.referenceCode} ·{" "}
-                    {new Date(item.createdAt).toLocaleDateString("th-TH")}
+                    {item.referenceCode}
                   </div>
                 </button>
               ))
@@ -232,40 +417,60 @@ export function AdminApplicationsTab({
           </div>
         </div>
 
-        {/* Detail & Association Review (Sections 9-10) */}
-        <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+        {/* Detail & Workflow Panels */}
+        <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
           {!selected ? (
             <div className="py-16 text-center text-xs text-slate-500">
-              เลือกรายการคำขอทางซ้ายเพื่อดูรายละเอียดและจัดการ
+              เลือกรายการคำขอทางซ้ายเพื่อตรวจสอบและดำเนินการ
             </div>
           ) : (
             <div className="space-y-5">
+              {/* Top Header */}
               <div className="flex items-start justify-between gap-3 flex-wrap pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div>
-                  <div className="font-mono text-lg font-bold flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <FileText className="w-4 h-4 text-blue-600" />
-                    <span>{selected.payload.applicantCallsign}</span>
+                    <span className="font-mono text-lg font-bold">
+                      {selected.payload.applicantCallsign}
+                    </span>
+                    <span
+                      className={`text-xs px-2.5 py-0.5 rounded-full border font-medium ${STATUS_BADGE[selected.status]}`}
+                    >
+                      {APPLICATION_STATUS_LABELS[selected.status]}
+                    </span>
                   </div>
-                  <div className="text-xs font-mono text-slate-500">
+                  <div className="text-xs font-mono text-slate-500 mt-0.5">
                     {selected.referenceCode}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+
+                <div className="flex items-center gap-2 flex-wrap">
                   <a
                     href={`/api/applications/${encodeURIComponent(selected.referenceCode)}/pdf`}
                     className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>ดาวน์โหลด PDF AR-01</span>
+                    <span>PDF AR-01</span>
                   </a>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(selected.referenceCode)}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                    title="ลบคำขอนี้"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {selected.license?.fileName && (
+                    <a
+                      href={`/api/licenses/${encodeURIComponent(selected.referenceCode)}`}
+                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition"
+                    >
+                      <FileCheck2 className="w-3.5 h-3.5" />
+                      <span>ไฟล์ใบอนุญาต</span>
+                    </a>
+                  )}
+                  {currentUser.role === "admin" && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(selected.referenceCode)}
+                      className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      title="ลบคำขอนี้"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -276,11 +481,9 @@ export function AdminApplicationsTab({
                   <strong>{selected.payload.applicantName}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-500">โทร / อีเมล: </span>
-                  <strong className="font-mono">
-                    {selected.payload.mobilePhone}
-                  </strong>{" "}
-                  {selected.payload.email && `(${selected.payload.email})`}
+                  <span className="text-slate-500">อีเมล / โทร: </span>
+                  <strong>{selected.payload.email || "-"}</strong> ·{" "}
+                  <span className="font-mono">{selected.payload.mobilePhone}</span>
                 </div>
                 <div>
                   <span className="text-slate-500">ประเภทสถานี: </span>
@@ -291,7 +494,7 @@ export function AdminApplicationsTab({
                   <strong>{APPLICATION_REASON_LABELS[selected.payload.reason]}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-500">จังหวัด / ความถี่: </span>
+                  <span className="text-slate-500">จังหวัด / ความถี่ที่ขอ: </span>
                   <strong>
                     {selected.payload.stationProvince} ·{" "}
                     {selected.payload.expectedFrequency1 || "-"}
@@ -304,221 +507,370 @@ export function AdminApplicationsTab({
                     {selected.payload.gridLocator || "-"})
                   </strong>
                 </div>
-                <div>
-                  <span className="text-slate-500">เครื่องส่ง: </span>
-                  <strong>
-                    {selected.payload.txBrand} {selected.payload.txModel}{" "}
-                    {selected.payload.txPowerWatts
-                      ? `(${selected.payload.txPowerWatts}W)`
-                      : ""}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">Closedown #1: </span>
-                  <strong>
-                    {selected.payload.coordinator1.fullName} (
-                    {selected.payload.coordinator1.mobilePhone})
-                  </strong>
-                </div>
               </div>
 
-              {/* Status & Sections 9-10 (Association Review) */}
-              <div className="space-y-3">
-                <div className="text-xs font-bold">
-                  สถานะคำขอ และส่วนที่ ๙–๑๐ (สำหรับสมาคมฯ / เจ้าหน้าที่)
-                </div>
+              {/* STEP 2: Provincial Control Association Review (Sections 9–10) */}
+              {canDoAssociation && (
+                <div className="rounded-xl border border-blue-200 dark:border-blue-900/70 bg-blue-50/30 dark:bg-blue-950/20 p-4 space-y-3">
+                  <div className="text-xs font-bold text-blue-900 dark:text-blue-200">
+                    ขั้นตอนที่ ๒: สมาคมวิทยุสมัครเล่นศูนย์ควบคุมข่ายประจำจังหวัด (ส่วนที่ ๙–๑๐)
+                  </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        สมาคมวิทยุสมัครเล่นที่รับเอกสาร
+                      </label>
+                      <input
+                        type="text"
+                        value={
+                          selected.association.associationName ||
+                          currentUser.associationName
+                        }
+                        onChange={(e) =>
+                          updateSelectedLocal((r) => ({
+                            ...r,
+                            association: {
+                              ...r.association,
+                              associationName: e.target.value,
+                            },
+                          }))
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        เลขที่เอกสาร (สำหรับเจ้าหน้าที่)
+                      </label>
+                      <input
+                        type="text"
+                        value={selected.association.documentNumber}
+                        onChange={(e) =>
+                          updateSelectedLocal((r) => ({
+                            ...r,
+                            association: {
+                              ...r.association,
+                              documentNumber: e.target.value,
+                            },
+                          }))
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        ชื่อผู้รับเอกสาร (ตัวบรรจง)
+                      </label>
+                      <input
+                        type="text"
+                        value={selected.association.receiverName}
+                        onChange={(e) =>
+                          updateSelectedLocal((r) => ({
+                            ...r,
+                            association: {
+                              ...r.association,
+                              receiverName: e.target.value,
+                            },
+                          }))
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        วันที่รับเอกสาร
+                      </label>
+                      <input
+                        type="text"
+                        value={selected.association.receivedDate}
+                        onChange={(e) =>
+                          updateSelectedLocal((r) => ({
+                            ...r,
+                            association: {
+                              ...r.association,
+                              receivedDate: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="เช่น 23 ธันวาคม 2569"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        ชื่อผู้ลงนามให้ความเห็น (ส่วนที่ 9)
+                      </label>
+                      <input
+                        type="text"
+                        value={selected.association.signerName}
+                        onChange={(e) =>
+                          updateSelectedLocal((r) => ({
+                            ...r,
+                            association: {
+                              ...r.association,
+                              signerName: e.target.value,
+                            },
+                          }))
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        วันที่ลงนาม
+                      </label>
+                      <input
+                        type="text"
+                        value={selected.association.signedDate}
+                        onChange={(e) =>
+                          updateSelectedLocal((r) => ({
+                            ...r,
+                            association: {
+                              ...r.association,
+                              signedDate: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="เช่น 23 ธันวาคม 2569"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
                   <div>
                     <label className="block text-[11px] text-slate-500 mb-1">
-                      สถานะคำขอ
+                      ความเห็นสมาคมฯ (ส่วนที่ 9)
                     </label>
-                    <select
-                      value={selected.status}
+                    <textarea
+                      rows={2}
+                      value={selected.association.opinion}
                       onChange={(e) =>
                         updateSelectedLocal((r) => ({
                           ...r,
-                          status: e.target.value as ApplicationStatus,
+                          association: {
+                            ...r.association,
+                            opinion: e.target.value,
+                          },
                         }))
                       }
-                      className={inputClass}
+                      className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] text-slate-500 mb-1">
+                      บันทึกข้อความ (ส่วนที่ 10)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={selected.association.memo}
+                      onChange={(e) =>
+                        updateSelectedLocal((r) => ({
+                          ...r,
+                          association: { ...r.association, memo: e.target.value },
+                        }))
+                      }
+                      className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleAssociationAction("approve")}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold transition"
                     >
-                      {(
-                        Object.entries(APPLICATION_STATUS_LABELS) as [
-                          ApplicationStatus,
-                          string,
-                        ][]
-                      ).map(([k, v]) => (
-                        <option key={k} value={k}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-500 mb-1">
-                      เลขที่เอกสาร (สำหรับเจ้าหน้าที่หน้า 1)
-                    </label>
-                    <input
-                      type="text"
-                      value={selected.association.documentNumber}
-                      onChange={(e) =>
-                        updateSelectedLocal((r) => ({
-                          ...r,
-                          association: {
-                            ...r.association,
-                            documentNumber: e.target.value,
-                          },
-                        }))
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-500 mb-1">
-                      สมาคมวิทยุสมัครเล่นที่รับเอกสาร (ส่วนที่ 9)
-                    </label>
-                    <input
-                      type="text"
-                      value={selected.association.associationName}
-                      onChange={(e) =>
-                        updateSelectedLocal((r) => ({
-                          ...r,
-                          association: {
-                            ...r.association,
-                            associationName: e.target.value,
-                          },
-                        }))
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-500 mb-1">
-                      ชื่อผู้รับเอกสาร (ตัวบรรจง)
-                    </label>
-                    <input
-                      type="text"
-                      value={selected.association.receiverName}
-                      onChange={(e) =>
-                        updateSelectedLocal((r) => ({
-                          ...r,
-                          association: {
-                            ...r.association,
-                            receiverName: e.target.value,
-                          },
-                        }))
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-500 mb-1">
-                      วันที่รับเอกสาร
-                    </label>
-                    <input
-                      type="text"
-                      value={selected.association.receivedDate}
-                      onChange={(e) =>
-                        updateSelectedLocal((r) => ({
-                          ...r,
-                          association: {
-                            ...r.association,
-                            receivedDate: e.target.value,
-                          },
-                        }))
-                      }
-                      placeholder="เช่น 23 ธันวาคม 2569"
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-500 mb-1">
-                      ชื่อผู้ลงนามให้ความเห็น (ส่วนที่ 9)
-                    </label>
-                    <input
-                      type="text"
-                      value={selected.association.signerName}
-                      onChange={(e) =>
-                        updateSelectedLocal((r) => ({
-                          ...r,
-                          association: {
-                            ...r.association,
-                            signerName: e.target.value,
-                          },
-                        }))
-                      }
-                      className={inputClass}
-                    />
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Approve &amp; แจ้ง กสทช. ทางอีเมล</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleAssociationAction("save_draft")}
+                      className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>บันทึกร่าง</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleAssociationAction("reject")}
+                      className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 text-xs font-medium hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>ไม่อนุมัติ</span>
+                    </button>
                   </div>
                 </div>
+              )}
 
-                <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">
-                    ความเห็นสมาคมฯ (ส่วนที่ 9 — จะแสดงในหน้า 6 ของ PDF)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={selected.association.opinion}
-                    onChange={(e) =>
-                      updateSelectedLocal((r) => ({
-                        ...r,
-                        association: {
-                          ...r.association,
-                          opinion: e.target.value,
-                        },
-                      }))
-                    }
-                    className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
-                  />
-                </div>
+              {/* STEP 4–5: NBTC Officer License Issuance & Distribution */}
+              {canDoNbtc && (
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/30 dark:bg-emerald-950/20 p-4 space-y-3">
+                  <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                    ขั้นตอนที่ ๔–๕: เจ้าหน้าที่ กสทช. — แนบใบอนุญาต, อัปเดตข้อมูล และส่งสำเนาทางอีเมล
+                  </div>
 
-                <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">
-                    บันทึกข้อความ (ส่วนที่ 10 — จะแสดงในหน้า 6 ของ PDF)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={selected.association.memo}
-                    onChange={(e) =>
-                      updateSelectedLocal((r) => ({
-                        ...r,
-                        association: { ...r.association, memo: e.target.value },
-                      }))
-                    }
-                    className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
-                  />
-                </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        เลขที่ใบอนุญาต
+                      </label>
+                      <input
+                        type="text"
+                        value={licNumber}
+                        onChange={(e) => setLicNumber(e.target.value)}
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        สัญญาณเรียกขานสถานีที่ได้รับอนุญาต
+                      </label>
+                      <input
+                        type="text"
+                        value={licCallsign}
+                        onChange={(e) =>
+                          setLicCallsign(e.target.value.toUpperCase())
+                        }
+                        className={`${inputClass} font-mono uppercase`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        ความถี่ / ช่องสัญญาณที่ได้รับอนุญาต
+                      </label>
+                      <input
+                        type="text"
+                        value={licFreq}
+                        onChange={(e) => setLicFreq(e.target.value)}
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        CTCSS Tone
+                      </label>
+                      <input
+                        type="text"
+                        value={licCtcss}
+                        onChange={(e) => setLicCtcss(e.target.value)}
+                        placeholder="เช่น 77.0 Hz"
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        วันที่ออกใบอนุญาต
+                      </label>
+                      <input
+                        type="text"
+                        value={licDate}
+                        onChange={(e) => setLicDate(e.target.value)}
+                        placeholder="เช่น 23 ธันวาคม 2569"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        วันหมดอายุใบอนุญาต
+                      </label>
+                      <input
+                        type="text"
+                        value={licExpire}
+                        onChange={(e) => setLicExpire(e.target.value)}
+                        placeholder="เช่น 22 ธันวาคม 2574"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
 
-                <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">
-                    หมายเหตุภายใน (Admin Note — ไม่แสดงใน PDF)
-                  </label>
-                  <input
-                    type="text"
-                    value={selected.adminNote}
-                    onChange={(e) =>
-                      updateSelectedLocal((r) => ({
-                        ...r,
-                        adminNote: e.target.value,
-                      }))
-                    }
-                    className={inputClass}
-                  />
-                </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-500 mb-1">
+                      แนบไฟล์ใบอนุญาต (PDF / JPG / PNG ขนาดไม่เกิน 10 MB)
+                    </label>
+                    <label className="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-emerald-400 dark:border-emerald-700 bg-white dark:bg-slate-950 cursor-pointer text-xs">
+                      <Upload className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="truncate">
+                        {licFile
+                          ? licFile.name
+                          : selected.license?.originalFileName
+                            ? `ไฟล์ปัจจุบัน: ${selected.license.originalFileName} (คลิกเพื่อเปลี่ยน)`
+                            : "คลิกเพื่อเลือกไฟล์ใบอนุญาต..."}
+                      </span>
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.webp"
+                        onChange={(e) => setLicFile(e.target.files?.[0] ?? null)}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
 
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={handleSaveReview}
-                    className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-medium transition"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>{saving ? "กำลังบันทึก..." : "บันทึกการพิจารณา"}</span>
-                  </button>
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleIssueLicense}
+                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold transition"
+                    >
+                      <FileCheck2 className="w-3.5 h-3.5" />
+                      <span>บันทึกใบอนุญาต &amp; ส่งสำเนาทางอีเมล</span>
+                    </button>
+
+                    {selected.status === "license_issued" && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleResendLicenseEmail}
+                        className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 text-xs font-medium"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>ส่งอีเมลสำเนาใบอนุญาตซ้ำ</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleNbtcReject}
+                      className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 text-xs font-medium hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>ไม่อนุมัติ</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* Audit Trail */}
+              {events.length > 0 && (
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                  <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                    ประวัติการดำเนินการ (Audit Trail)
+                  </div>
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                    {events.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="text-[11px] flex items-start justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/50"
+                      >
+                        <div>
+                          <span className="font-semibold">{ev.actorName}</span>{" "}
+                          <span className="text-slate-400">({ev.actorRole})</span>:{" "}
+                          <span>{ev.detail || ev.action}</span>
+                        </div>
+                        <span className="font-mono text-slate-400 shrink-0">
+                          {new Date(ev.createdAt).toLocaleString("th-TH")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

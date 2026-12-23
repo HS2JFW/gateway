@@ -125,9 +125,18 @@ const STEPS = [
 
 interface Ar01FormWizardProps {
   provinces: string[];
+  initialUser?: {
+    name: string;
+    email: string;
+    callsign: string;
+    role: string;
+  } | null;
 }
 
-export function Ar01FormWizard({ provinces }: Ar01FormWizardProps) {
+export function Ar01FormWizard({
+  provinces,
+  initialUser,
+}: Ar01FormWizardProps) {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<Ar01FormPayload>(createEmptyForm);
   const [honeypot, setHoneypot] = useState("");
@@ -146,7 +155,21 @@ export function Ar01FormWizard({ provinces }: Ar01FormWizardProps) {
       const saved = window.localStorage.getItem(DRAFT_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as Partial<Ar01FormPayload>;
-        setForm((prev) => ({ ...prev, ...parsed }));
+        setForm((prev) => ({
+          ...prev,
+          ...parsed,
+          applicantName: parsed.applicantName || initialUser?.name || prev.applicantName,
+          email: parsed.email || initialUser?.email || prev.email,
+          applicantCallsign:
+            parsed.applicantCallsign || initialUser?.callsign || prev.applicantCallsign,
+        }));
+      } else if (initialUser) {
+        setForm((prev) => ({
+          ...prev,
+          applicantName: initialUser.name || prev.applicantName,
+          email: initialUser.email || prev.email,
+          applicantCallsign: initialUser.callsign || prev.applicantCallsign,
+        }));
       }
     } catch {
       // ignore corrupted draft
@@ -322,6 +345,38 @@ export function Ar01FormWizard({ provinces }: Ar01FormWizardProps) {
       </header>
 
       <div className="max-w-3xl mx-auto px-4 pt-6 space-y-5">
+        {/* Optional User Session Banner */}
+        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap text-xs">
+          {initialUser ? (
+            <>
+              <span>
+                เข้าสู่ระบบในชื่อ <strong>{initialUser.name}</strong>{" "}
+                {initialUser.email && (
+                  <span className="text-slate-500">({initialUser.email})</span>
+                )}
+              </span>
+              <Link
+                href="/my-applications"
+                className="text-blue-600 dark:text-blue-400 font-medium hover:underline"
+              >
+                ดูสถานะคำขอของฉัน →
+              </Link>
+            </>
+          ) : (
+            <>
+              <span className="text-slate-600 dark:text-slate-300">
+                ต้องการติดตามสถานะอนุมัติและดาวน์โหลดสำเนาใบอนุญาตในระบบ?
+              </span>
+              <Link
+                href="/login?next=/apply"
+                className="text-blue-600 dark:text-blue-400 font-medium hover:underline"
+              >
+                เข้าสู่ระบบด้วย LINE / Google (ไม่บังคับ) →
+              </Link>
+            </>
+          )}
+        </div>
+
         {/* Stepper */}
         <nav aria-label="ขั้นตอนการกรอก AR-01" className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
           {STEPS.map((s) => (
@@ -464,9 +519,12 @@ export function Ar01FormWizard({ provinces }: Ar01FormWizardProps) {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className={labelClass}>E-mail</label>
+                    <label className={labelClass}>
+                      E-mail * (ใช้สำหรับรับสำเนาใบอนุญาตจาก กสทช.)
+                    </label>
                     <input
                       type="email"
+                      required
                       value={form.email}
                       onChange={(e) =>
                         setForm({ ...form, email: e.target.value })
