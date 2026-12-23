@@ -29,6 +29,8 @@ import {
 } from "@/domain/ar01-types";
 import { latLngToMaidenhead } from "@/domain/maidenhead";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { PropagationPreviewCard } from "@/components/rf/PropagationPreviewCard";
+import { FEEDLINE_PRESETS } from "@/domain/rf-propagation";
 import { LocationPickerMap } from "./LocationPickerMap";
 import { ThaiAddressFields } from "./ThaiAddressFields";
 
@@ -1068,6 +1070,7 @@ export function Ar01FormWizard({
                     <label className={labelClass}>ชนิดสายนำสัญญาณ</label>
                     <input
                       type="text"
+                      list="feedline-presets"
                       value={form.txAntenna.feedlineType}
                       onChange={(e) =>
                         setForm({
@@ -1078,9 +1081,14 @@ export function Ar01FormWizard({
                           },
                         })
                       }
-                      placeholder="เช่น RG-8, 10D-FB"
+                      placeholder="เลือกหรือพิมพ์ เช่น 10D-FB, RG-8, LMR-400"
                       className={inputClass}
                     />
+                    <datalist id="feedline-presets">
+                      {FEEDLINE_PRESETS.map((p) => (
+                        <option key={p.name} value={p.name} />
+                      ))}
+                    </datalist>
                   </div>
                   <div>
                     <label className={labelClass}>ความยาวสายนำสัญญาณ</label>
@@ -1238,6 +1246,8 @@ export function Ar01FormWizard({
                   </div>
                 )}
               </div>
+              {/* Real-time RF Propagation Estimate */}
+              <PropagationPreviewCard payload={form} compact />
             </div>
           )}
 
@@ -1527,6 +1537,8 @@ export function Ar01FormWizard({
                   </div>
                 </div>
               </div>
+
+              <PropagationPreviewCard payload={form} compact />
 
               <div>
                 <label className={labelClass}>วันที่ยื่นคำขอ (จะแสดงเป็น พ.ศ. ใน PDF)</label>

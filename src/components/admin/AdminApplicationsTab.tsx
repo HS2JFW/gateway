@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { SessionUser } from "@/data/session";
+import { PropagationPreviewCard } from "@/components/rf/PropagationPreviewCard";
 import {
   APPLICATION_REASON_LABELS,
   APPLICATION_STATUS_LABELS,
@@ -508,6 +509,9 @@ export function AdminApplicationsTab({
                   </strong>
                 </div>
               </div>
+
+              {/* RF Propagation Estimate for Reviewers */}
+              <PropagationPreviewCard payload={selected.payload} compact />
 
               {/* STEP 2: Provincial Control Association Review (Sections 9–10) */}
               {canDoAssociation && (

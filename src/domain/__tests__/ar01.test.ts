@@ -200,6 +200,6 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     const pdfBytes = await generateAr01Pdf(updated!);
     expect(pdfBytes.length).toBeGreaterThan(15_000);
     const parsedPdf = await PDFDocument.load(pdfBytes);
-    expect(parsedPdf.getPageCount()).toBe(6);
+    expect(parsedPdf.getPageCount()).toBe(7);
   });
 });

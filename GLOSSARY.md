@@ -75,3 +75,7 @@ _Avoid_: Regulator, officer, staff, approver
 **Station License**:
 The official license document (PDF/image) and license metadata issued by an **NBTC Officer** for an approved **Gateway Station**.
 _Avoid_: Permit file, certificate, attachment
+
+**Propagation Estimate**:
+A calculated RF link budget and predicted coverage contour generated from the technical parameters in a **Station Application**, distinct from an uploaded **Coverage Overlay**.
+_Avoid_: Coverage simulation, radio mobile estimate, signal prediction

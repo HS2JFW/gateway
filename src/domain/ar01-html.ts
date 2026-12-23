@@ -4,6 +4,11 @@ import {
   formatThaiBuddhistDate,
   type StationApplicationRecord,
 } from "./ar01-types";
+import {
+  computeAnalyticalPropagation,
+  type PropagationEstimate,
+} from "./rf-propagation";
+import { haversineKm } from "./maidenhead";
 
 let cachedFontCss: string | null = null;
 
@@ -66,13 +71,68 @@ function pageFooter(pageNumThai?: string): string {
   `;
 }
 
+function renderPolarPropagationSvg(est: PropagationEstimate): string {
+  if (!est.valid || est.tiers.length === 0) {
+    return `<div class="muted center" style="padding: 40px 0;">ไม่สามารถสร้างแผนภูมิได้ (ไม่มีพิกัดที่ตั้งสถานี)</div>`;
+  }
+
+  const size = 310;
+  const cx = size / 2;
+  const cy = size / 2;
+  const maxR = 118;
+  const maxKm = Math.max(5, est.tiers[0]?.maxRadiusKm ?? 20);
+  const scale = maxR / maxKm;
+
+  const rings = [0.33, 0.66, 1.0].map((frac) => {
+    const r = maxR * frac;
+    const kmLabel = (maxKm * frac).toFixed(0);
+    return `
+      <circle cx="${cx}" cy="${cy}" r="${r.toFixed(1)}" fill="none" stroke="#cbd5e1" stroke-dasharray="3,3" stroke-width="1"/>
+      <text x="${cx + 4}" y="${(cy - r + 11).toFixed(1)}" font-size="9" fill="#64748b">${kmLabel} กม.</text>
+    `;
+  });
+
+  const polygons = est.tiers.map((tier) => {
+    const pts = tier.polygon
+      .slice(0, -1)
+      .map(([lng, lat], idx) => {
+        const bearingDeg = (idx * 360) / (tier.polygon.length - 1);
+        const distKm = haversineKm(
+          { lat: est.latitude, lng: est.longitude },
+          { lat, lng },
+        );
+        const rad = ((bearingDeg - 90) * Math.PI) / 180;
+        const x = cx + Math.cos(rad) * Math.min(maxR, distKm * scale);
+        const y = cy + Math.sin(rad) * Math.min(maxR, distKm * scale);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+    return `<polygon points="${pts}" fill="${tier.color}" fill-opacity="${tier.fillOpacity + 0.08}" stroke="${tier.color}" stroke-width="1.5"/>`;
+  });
+
+  return `
+    <svg viewBox="0 0 ${size} ${size}" width="290" height="290" style="display:block; margin: 0 auto;">
+      <line x1="${cx}" y1="${cy - maxR - 10}" x2="${cx}" y2="${cy + maxR + 10}" stroke="#e2e8f0" stroke-width="1"/>
+      <line x1="${cx - maxR - 10}" y1="${cy}" x2="${cx + maxR + 10}" y2="${cy}" stroke="#e2e8f0" stroke-width="1"/>
+      ${rings.join("")}
+      ${polygons.join("")}
+      <circle cx="${cx}" cy="${cy}" r="4" fill="#dc2626" stroke="#fff" stroke-width="1.5"/>
+      <text x="${cx}" y="15" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">N (0°)</text>
+      <text x="${cx}" y="${size - 6}" text-anchor="middle" font-size="10" fill="#475569">S (180°)</text>
+      <text x="${size - 8}" y="${cy + 4}" text-anchor="end" font-size="10" fill="#475569">E (90°)</text>
+      <text x="8" y="${cy + 4}" text-anchor="start" font-size="10" fill="#475569">W (270°)</text>
+    </svg>
+  `;
+}
+
 /**
- * Renders the official 6-page A4 NBTC AR-01 (คท.0-566/00) HTML document
- * with embedded Sarabun fonts for HarfBuzz-accurate Thai PDF rendering.
+ * Renders the official 7-page A4 NBTC AR-01 (คท.0-566/00) HTML document
+ * (Pages 1-6 official form + Page 7 RF Propagation Estimate Appendix).
  */
 export function renderAr01Html(record: StationApplicationRecord): string {
   const { payload: p, association: a } = record;
   const fontCss = getEmbeddedSarabunCss();
+  const rfEst = computeAnalyticalPropagation(p);
 
   const stAddr = p.sameAddressAsApplicant
     ? { addressLine: "", subdistrict: "", district: "", province: "", postalCode: "" }
@@ -701,6 +761,77 @@ export function renderAr01Html(record: StationApplicationRecord): string {
       <tr>
         <td style="padding: 12px; vertical-align: top; height: 70mm; line-height: 1.7;">
           ${escMultiline(a.memo)}
+        </td>
+      </tr>
+    </table>
+  </section>
+
+  <!-- ==================== PAGE 7 — RF PROPAGATION APPENDIX ==================== -->
+  <section class="page">
+    ${pageFooter("-๗-")}
+    <table class="form-table" style="margin-bottom: 12px;">
+      <tr><td class="sec-hdr">ภาคผนวก — แผนภูมิคาดการณ์การแพร่กระจายคลื่นเบื้องต้น (Propagation Estimate)</td></tr>
+      <tr>
+        <td style="padding: 10px 12px;">
+          <div style="font-size: 12px; color: #334155; margin-bottom: 6px;">
+            คำนวณโดยระบบ GatewayMap จากข้อมูลเทคนิคในแบบ AR-01 (แบบจำลอง Okumura-Hata Suburban, ความสูงสายอากาศภาครับ 1.5 เมตร)
+          </div>
+          ${renderPolarPropagationSvg(rfEst)}
+          <div style="display: flex; justify-content: center; gap: 16px; margin-top: 8px; font-size: 11px;">
+            ${rfEst.tiers
+              .slice()
+              .reverse()
+              .map(
+                (t) =>
+                  `<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${t.color};margin-right:4px;"></span>${esc(t.label)}: <strong>~${t.maxRadiusKm} กม.</strong></span>`,
+              )
+              .join("")}
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <table class="form-table">
+      <tr><td colspan="4" class="sec-hdr">รายละเอียดพารามิเตอร์ RF Link Budget</td></tr>
+      <tr>
+        <td style="width: 28%;">สัญญาณเรียกขาน / จังหวัด</td>
+        <td class="val" style="width: 22%;">${esc(p.applicantCallsign)} (${esc(p.stationProvince)})</td>
+        <td style="width: 28%;">พิกัด / Grid Locator</td>
+        <td class="val" style="width: 22%;">${esc(p.latitude)}, ${esc(p.longitude)} (${esc(p.gridLocator)})</td>
+      </tr>
+      <tr>
+        <td>ความถี่ใช้งาน</td>
+        <td class="val">${rfEst.frequencyMhz} MHz</td>
+        <td>กำลังส่งเครื่องส่ง (TX Power)</td>
+        <td class="val">${rfEst.txPowerWatts} W (${rfEst.txPowerDbm} dBm)</td>
+      </tr>
+      <tr>
+        <td>สายนำสัญญาณ / ความยาว</td>
+        <td class="val">${esc(rfEst.feedlineType)} (${rfEst.feedlineLengthM} ม.)</td>
+        <td>ค่าสูญเสียรวม (Cable + Conn)</td>
+        <td class="val">${(rfEst.feedlineLossDb + rfEst.connectorLossDb).toFixed(2)} dB</td>
+      </tr>
+      <tr>
+        <td>อัตราขยายสายอากาศ</td>
+        <td class="val">${rfEst.antennaGainDbd} dBd (${rfEst.antennaGainDbi} dBi)</td>
+        <td>ความสูงสายอากาศ / ทิศทาง</td>
+        <td class="val">${rfEst.antennaHeightM} ม. / ${rfEst.antennaPattern} (${rfEst.azimuthDeg}°)</td>
+      </tr>
+      <tr>
+        <td>กำลังส่งประสิทธิผล (ERP)</td>
+        <td class="val">${rfEst.erpWatts} W (${rfEst.erpDbm} dBm)</td>
+        <td>กำลังส่ง EIRP</td>
+        <td class="val">${rfEst.eirpWatts} W (${rfEst.eirpDbm} dBm)</td>
+      </tr>
+      <tr>
+        <td>เส้นขอบฟ้าวิทยุ (Radio Horizon)</td>
+        <td class="val">${rfEst.radioHorizonKm} กม.</td>
+        <td>ระยะคาดการณ์ (Handheld / Mobile)</td>
+        <td class="val">${rfEst.tiers[2]?.maxRadiusKm ?? 0} กม. / ${rfEst.tiers[1]?.maxRadiusKm ?? 0} กม.</td>
+      </tr>
+      <tr>
+        <td colspan="4" class="muted" style="padding: 6px 10px;">
+          หมายเหตุ: แผนภูมินี้เป็นการประเมินเบื้องต้นจากพารามิเตอร์ที่กรอกในแบบ AR-01 ยังไม่รวมการบดบังของอาคารและภูมิประเทศเฉพาะจุด (สามารถตรวจสอบร่วมกับโหมดภูมิประเทศ SRTM ในระบบได้)
         </td>
       </tr>
     </table>
