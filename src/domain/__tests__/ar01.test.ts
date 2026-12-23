@@ -1,0 +1,154 @@
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { PDFDocument } from "pdf-lib";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  createStationApplication,
+  getStationApplicationByRef,
+  listStationApplications,
+  updateStationApplicationReview,
+  verifyApplicationDownloadToken,
+} from "@/data/applications-repo";
+import { generateAr01Pdf } from "@/domain/ar01-pdf";
+import { validateAr01Payload, type Ar01FormPayload } from "@/domain/ar01-types";
+import { latLngToMaidenhead } from "@/domain/maidenhead";
+
+const SAMPLE_PAYLOAD: Ar01FormPayload = {
+  locationConsent: "agree",
+  applicantName: "สมชาย วิทยุสมัครเล่น",
+  applicantCallsign: "HS2JFW",
+  applicantAddress: {
+    addressLine: "123 ถ.สุขุมวิท",
+    subdistrict: "แสนสุข",
+    district: "เมืองชลบุรี",
+    province: "ชลบุรี",
+    postalCode: "20130",
+  },
+  homePhone: "038-123456",
+  mobilePhone: "081-2345678",
+  email: "hs2jfw@example.com",
+  stationProvince: "ชลบุรี",
+  stationType: "allstarlink",
+  reason: "new",
+  frequencyBands: ["2m_144mhz"],
+  expectedFrequency1: "145.7500 MHz",
+  expectedFrequency2: "145.7625 MHz",
+  latitude: "13.285500",
+  longitude: "100.924500",
+  gridLocator: "OK03LG",
+  sameAddressAsApplicant: true,
+  stationAddress: {
+    addressLine: "",
+    subdistrict: "",
+    district: "",
+    province: "",
+    postalCode: "",
+  },
+  sameTxRxTransceiver: true,
+  txBrand: "ICOM",
+  txModel: "IC-2300-T",
+  txPowerWatts: "10",
+  rxBrand: "",
+  rxModel: "",
+  supportsFmNarrow: "yes",
+  supportsCtcss: "yes",
+  dtmfSupport: "hardware",
+  sameTxRxAntenna: true,
+  txAntenna: {
+    pattern: "omni",
+    description: "Diamond X-300 ติดตั้งบนทาวเวอร์",
+    azimuthDeg: "0",
+    gainDbd: "6.5",
+    heightMeters: "15",
+    feedlineType: "RG-8 / 10D-FB",
+    feedlineLength: "20 เมตร",
+  },
+  rxAntenna: {
+    pattern: "",
+    description: "",
+    azimuthDeg: "",
+    gainDbd: "",
+    heightMeters: "",
+    feedlineType: "",
+    feedlineLength: "",
+  },
+  coordinator1: {
+    responseMinutes: 10,
+    fullName: "สมชาย วิทยุสมัครเล่น",
+    callsign: "HS2JFW",
+    mobilePhone: "081-2345678",
+  },
+  coordinator2: {
+    responseMinutes: 15,
+    fullName: "สมหญิง ควบคุมข่าย",
+    callsign: "E27ABC",
+    mobilePhone: "089-8765432",
+  },
+  dtmfInstructions:
+    "กด DTMF 0 เพื่อขอทราบสัญญาณเรียกขาน\nกด *3 ตามด้วยหมายเลขโหนด เพื่อเชื่อมต่อ\nกด *1 ตามด้วยหมายเลขโหนด เพื่อตัดการเชื่อมต่อ",
+  submittedDateIso: "2026-12-23",
+};
+
+describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
+  const origDataDir = process.env.DATA_DIR;
+  let tempDir = "";
+
+  afterEach(() => {
+    if (origDataDir === undefined) delete process.env.DATA_DIR;
+    else process.env.DATA_DIR = origDataDir;
+    if (tempDir && fs.existsSync(tempDir)) {
+      try {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      } catch {
+        // ignore Windows file lock cleanup
+      }
+      tempDir = "";
+    }
+  });
+
+  it("converts Bangkok coordinates to 6-character IARU Grid Locator OK03GS", () => {
+    expect(latLngToMaidenhead(13.7563, 100.5018)).toBe("OK03GS");
+  });
+
+  it("validates AR-01 payload and rejects missing required fields", () => {
+    const valid = validateAr01Payload(SAMPLE_PAYLOAD);
+    expect(valid.ok).toBe(true);
+
+    const invalid = validateAr01Payload({
+      ...SAMPLE_PAYLOAD,
+      applicantCallsign: "",
+    });
+    expect(invalid.ok).toBe(false);
+  });
+
+  it("persists to SQLite, verifies download token, updates review, and generates a 6-page Thai PDF", async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "gatewaymap-ar01-"));
+    process.env.DATA_DIR = tempDir;
+
+    const { record, downloadToken } = createStationApplication(SAMPLE_PAYLOAD);
+    expect(record.referenceCode).toMatch(/^AR01-/);
+
+    const fetched = getStationApplicationByRef(record.referenceCode);
+    expect(fetched).not.toBeNull();
+    expect(verifyApplicationDownloadToken(fetched!.tokenHash, downloadToken)).toBe(true);
+    expect(verifyApplicationDownloadToken(fetched!.tokenHash, "wrong-token")).toBe(false);
+
+    const updated = updateStationApplicationReview(record.referenceCode, {
+      status: "approved",
+      adminNote: "เอกสารครบถ้วน",
+      association: {
+        associationName: "สมาคมนักวิทยุสมัครเล่นแห่งประเทศไทยฯ",
+        opinion: "เห็นควรอนุญาต",
+      },
+    });
+    expect(updated?.status).toBe("approved");
+    expect(updated?.association.opinion).toBe("เห็นควรอนุญาต");
+    expect(listStationApplications().length).toBe(1);
+
+    const pdfBytes = await generateAr01Pdf(updated!);
+    expect(pdfBytes.length).toBeGreaterThan(15_000);
+    const parsedPdf = await PDFDocument.load(pdfBytes);
+    expect(parsedPdf.getPageCount()).toBe(6);
+  });
+});

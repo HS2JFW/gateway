@@ -10,6 +10,7 @@ import {
   Database,
   Download,
   FileSpreadsheet,
+  FileText,
   LogOut,
   Map as MapIcon,
   Radar,
@@ -24,15 +25,24 @@ import type {
   ToggleableColumnKey,
 } from "@/data/config-store";
 import type { CoverageListItem } from "@/data/coverage-loader";
+import type { StationApplicationRecord } from "@/domain/ar01-types";
 import { getNetworkColor } from "@/domain/colors";
 import { stationsToCsv } from "@/domain/csv";
 import type { GatewayDataset } from "@/domain/types";
+import { AdminApplicationsTab } from "./AdminApplicationsTab";
 
-type AdminTab = "sheets" | "quality" | "coverage" | "appearance" | "columns";
+type AdminTab =
+  | "sheets"
+  | "quality"
+  | "coverage"
+  | "applications"
+  | "appearance"
+  | "columns";
 
 interface AdminDashboardProps {
   initialConfig: AdminSafeConfigView;
   initialCoverages: CoverageListItem[];
+  initialApplications: StationApplicationRecord[];
   initialDataset: GatewayDataset | null;
   initialDatasetError: string | null;
 }
@@ -56,6 +66,7 @@ const COLUMN_LABELS: { key: ToggleableColumnKey; label: string; desc: string }[]
 export function AdminDashboard({
   initialConfig,
   initialCoverages,
+  initialApplications,
   initialDataset,
   initialDatasetError,
 }: AdminDashboardProps) {
@@ -380,6 +391,7 @@ export function AdminDashboard({
           {(
             [
               ["sheets", "Google Sheet", FileSpreadsheet],
+              ["applications", `คำขอ AR-01 (${initialApplications.length})`, FileText],
               ["quality", `Cache & คุณภาพข้อมูล (${dirtyStations.length})`, Database],
               ["coverage", `RF Coverage (${coverages.length})`, Radar],
               ["appearance", "แผนที่ & หน้าเว็บ", MapIcon],
@@ -551,6 +563,14 @@ export function AdminDashboard({
               </button>
             </div>
           </section>
+        )}
+
+        {/* TAB: AR-01 Applications */}
+        {activeTab === "applications" && (
+          <AdminApplicationsTab
+            initialItems={initialApplications}
+            onNotify={showToast}
+          />
         )}
 
         {/* TAB 2: Cache & Data Quality */}

@@ -51,3 +51,15 @@ _Avoid_: Coverage map, heatmap, ground overlay, RF image
 **Administrator**:
 A trusted operator with access to the system settings console to manage data connections, visibility rules, and **Coverage Overlays**.
 _Avoid_: Admin, maintainer, superuser, keeper
+
+**Station Application**:
+A formal NBTC AR-01 (คท.0-566/00) request submitted to establish, renew, relocate, modify, or cancel a **Gateway Station**.
+_Avoid_: Form submission, request ticket, permit form
+
+**Applicant**:
+The licensed Amateur Radio operator submitting a **Station Application**.
+_Avoid_: Submitter, requester, user, owner
+
+**Closedown Coordinator**:
+An emergency contact listed in Section 6 of a **Station Application** who can shut down the **Gateway Station** within a stated response time.
+_Avoid_: Emergency contact, shutdown admin, operator

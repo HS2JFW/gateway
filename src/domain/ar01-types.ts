@@ -1,0 +1,396 @@
+/**
+ * Domain model for NBTC AR-01 (คท.0-566/00) Station Application.
+ */
+
+export type ApplicationStatus =
+  | "pending"
+  | "reviewing"
+  | "approved"
+  | "rejected";
+
+export type LocationConsent = "agree" | "disagree";
+
+export type StationTypeOption =
+  | "echolink"
+  | "allstarlink"
+  | "dstar"
+  | "dmr"
+  | "wires"
+  | "rf_repeater_link";
+
+export type ApplicationReasonOption =
+  | "new"
+  | "renewal"
+  | "relocate"
+  | "change_frequency"
+  | "cancel";
+
+export type FrequencyBandOption = "10m_28mhz" | "2m_144mhz";
+
+export type SupportYesNo = "yes" | "no";
+
+export type DtmfSupportOption = "hardware" | "software" | "no";
+
+export type AntennaPatternOption = "omni" | "semi_omni" | "directional";
+
+export type ClosedownMinutesOption = 5 | 10 | 15 | 20 | 25 | 30;
+
+export interface AddressBlock {
+  addressLine: string;
+  subdistrict: string; // ตำบล/แขวง
+  district: string; // อำเภอ/เขต
+  province: string; // จังหวัด
+  postalCode: string; // รหัสไปรษณีย์
+}
+
+export interface AntennaSpec {
+  pattern: AntennaPatternOption | "";
+  description: string;
+  azimuthDeg: string;
+  gainDbd: string;
+  heightMeters: string;
+  feedlineType: string;
+  feedlineLength: string;
+}
+
+export interface ClosedownCoordinator {
+  responseMinutes: ClosedownMinutesOption | null;
+  fullName: string;
+  callsign: string;
+  mobilePhone: string;
+}
+
+export interface Ar01FormPayload {
+  // ส่วนที่ 1 การเก็บรักษาข้อมูล
+  locationConsent: LocationConsent;
+
+  // ส่วนที่ 2 ข้อมูลผู้ขอรับอนุญาต
+  applicantName: string;
+  applicantCallsign: string;
+  applicantAddress: AddressBlock;
+  homePhone: string;
+  mobilePhone: string;
+  email: string;
+
+  // ส่วนที่ 3 ข้อมูลการให้บริการ
+  stationProvince: string;
+  stationType: StationTypeOption;
+  reason: ApplicationReasonOption;
+  frequencyBands: FrequencyBandOption[];
+  expectedFrequency1: string;
+  expectedFrequency2: string;
+
+  // ส่วนที่ 4 ตำแหน่งที่ตั้งสถานี
+  latitude: string;
+  longitude: string;
+  gridLocator: string;
+  sameAddressAsApplicant: boolean;
+  stationAddress: AddressBlock;
+
+  // ส่วนที่ 5 ข้อมูลอุปกรณ์
+  sameTxRxTransceiver: boolean;
+  txBrand: string;
+  txModel: string;
+  txPowerWatts: string;
+  rxBrand: string;
+  rxModel: string;
+  supportsFmNarrow: SupportYesNo;
+  supportsCtcss: SupportYesNo;
+  dtmfSupport: DtmfSupportOption;
+
+  sameTxRxAntenna: boolean;
+  txAntenna: AntennaSpec;
+  rxAntenna: AntennaSpec;
+
+  // ส่วนที่ 6 ผู้ประสานงานกรณีต้องการปิดการใช้งาน (Closedown)
+  coordinator1: ClosedownCoordinator;
+  coordinator2: ClosedownCoordinator;
+
+  // ส่วนที่ 7 วิธีการใช้งานสถานีด้วย DTMF
+  dtmfInstructions: string;
+
+  // ส่วนที่ 8 รับรองเอกสาร
+  submittedDateIso: string; // YYYY-MM-DD
+}
+
+export interface Ar01AssociationSection {
+  // ส่วนที่ 9 ส่วนของสมาคมวิทยุสมัครเล่น
+  documentNumber: string;
+  documentDate: string;
+  associationName: string;
+  receiverName: string;
+  receivedDate: string;
+  opinion: string;
+  signerName: string;
+  signerCallsign: string;
+  signedDate: string;
+  // ส่วนที่ 10 บันทึกข้อความ
+  memo: string;
+}
+
+export interface StationApplicationRecord {
+  id: number;
+  referenceCode: string;
+  status: ApplicationStatus;
+  payload: Ar01FormPayload;
+  association: Ar01AssociationSection;
+  adminNote: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const EMPTY_ASSOCIATION_SECTION: Ar01AssociationSection = {
+  documentNumber: "",
+  documentDate: "",
+  associationName: "",
+  receiverName: "",
+  receivedDate: "",
+  opinion: "",
+  signerName: "",
+  signerCallsign: "",
+  signedDate: "",
+  memo: "",
+};
+
+export const STATION_TYPE_LABELS: Record<StationTypeOption, string> = {
+  echolink: "Simplex Analog Voice Gateway — EchoLink",
+  allstarlink: "Simplex Analog Voice Gateway — AllStarLink",
+  dstar: "Simplex Digital Voice Gateway — D-STAR",
+  dmr: "Simplex Digital Voice Gateway — DMR",
+  wires: "Simplex Digital Voice Gateway — WIRES",
+  rf_repeater_link: "สถานีทวนสัญญาณเชื่อมโยงผ่านอินเทอร์เน็ต (RF Repeater Link)",
+};
+
+export const APPLICATION_REASON_LABELS: Record<ApplicationReasonOption, string> =
+  {
+    new: "ขออนุญาตใหม่",
+    renewal: "ขออนุญาต กรณีใบอนุญาตเดิมหมดอายุ",
+    relocate: "ขอย้ายสถานที่ติดตั้ง",
+    change_frequency: "ขอเปลี่ยนแปลงความถี่ใช้งาน",
+    cancel: "แจ้งยกเลิกการใช้งาน",
+  };
+
+export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
+  pending: "รอตรวจสอบ",
+  reviewing: "กำลังพิจารณา",
+  approved: "อนุมัติแล้ว",
+  rejected: "ไม่อนุมัติ",
+};
+
+const THAI_MONTHS_FULL = [
+  "มกราคม",
+  "กุมภาพันธ์",
+  "มีนาคม",
+  "เมษายน",
+  "พฤษภาคม",
+  "มิถุนายน",
+  "กรกฎาคม",
+  "สิงหาคม",
+  "กันยายน",
+  "ตุลาคม",
+  "พฤศจิกายน",
+  "ธันวาคม",
+];
+
+export function formatThaiBuddhistDate(isoDate: string): string {
+  const m = isoDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return isoDate;
+  const yearBe = Number(m[1]) + 543;
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const monthName = THAI_MONTHS_FULL[monthIdx] ?? m[2];
+  return `${day} ${monthName} ${yearBe}`;
+}
+
+export function validateAr01Payload(
+  input: unknown,
+): { ok: true; data: Ar01FormPayload } | { ok: false; error: string } {
+  if (!input || typeof input !== "object") {
+    return { ok: false, error: "ข้อมูลแบบฟอร์มไม่ถูกต้อง" };
+  }
+  const p = input as Partial<Ar01FormPayload>;
+
+  if (p.locationConsent !== "agree" && p.locationConsent !== "disagree") {
+    return {
+      ok: false,
+      error: "ส่วนที่ 1: กรุณาเลือกความประสงค์เกี่ยวกับการแสดงตำแหน่งที่ตั้งสถานี",
+    };
+  }
+  if (!p.applicantName?.trim()) {
+    return { ok: false, error: "ส่วนที่ 2: กรุณากรอกชื่อ - นามสกุลผู้ขอรับอนุญาต" };
+  }
+  if (!p.applicantCallsign?.trim()) {
+    return { ok: false, error: "ส่วนที่ 2: กรุณากรอกสัญญาณเรียกขาน (Call sign)" };
+  }
+  if (!p.mobilePhone?.trim()) {
+    return { ok: false, error: "ส่วนที่ 2: กรุณากรอกหมายเลขโทรศัพท์เคลื่อนที่" };
+  }
+  if (!p.stationProvince?.trim()) {
+    return { ok: false, error: "ส่วนที่ 3: กรุณากรอกจังหวัดที่ตั้งของสถานี" };
+  }
+  if (!p.stationType || !(p.stationType in STATION_TYPE_LABELS)) {
+    return { ok: false, error: "ส่วนที่ 3: กรุณาเลือกประเภทของสถานี" };
+  }
+  if (!p.reason || !(p.reason in APPLICATION_REASON_LABELS)) {
+    return { ok: false, error: "ส่วนที่ 3: กรุณาเลือกเหตุผลที่ขอรับอนุญาต" };
+  }
+  if (!Array.isArray(p.frequencyBands) || p.frequencyBands.length === 0) {
+    return { ok: false, error: "ส่วนที่ 3: กรุณาเลือกย่านความถี่ที่ขอรับอนุญาตอย่างน้อย 1 ย่าน" };
+  }
+  if (!p.latitude?.trim() || !p.longitude?.trim()) {
+    return { ok: false, error: "ส่วนที่ 4: กรุณาระบุพิกัด Latitude และ Longitude" };
+  }
+  if (!p.coordinator1?.fullName?.trim() || !p.coordinator1?.mobilePhone?.trim()) {
+    return {
+      ok: false,
+      error: "ส่วนที่ 6: กรุณากรอกข้อมูลผู้ประสานงานปิดสถานี (Closedown) คนที่ 1",
+    };
+  }
+
+  const cleanAddr = (a?: Partial<AddressBlock>): AddressBlock => ({
+    addressLine: (a?.addressLine ?? "").toString().trim(),
+    subdistrict: (a?.subdistrict ?? "").toString().trim(),
+    district: (a?.district ?? "").toString().trim(),
+    province: (a?.province ?? "").toString().trim(),
+    postalCode: (a?.postalCode ?? "").toString().trim(),
+  });
+
+  const cleanAntenna = (a?: Partial<AntennaSpec>): AntennaSpec => ({
+    pattern:
+      a?.pattern === "omni" ||
+      a?.pattern === "semi_omni" ||
+      a?.pattern === "directional"
+        ? a.pattern
+        : "",
+    description: (a?.description ?? "").toString().trim(),
+    azimuthDeg: (a?.azimuthDeg ?? "").toString().trim(),
+    gainDbd: (a?.gainDbd ?? "").toString().trim(),
+    heightMeters: (a?.heightMeters ?? "").toString().trim(),
+    feedlineType: (a?.feedlineType ?? "").toString().trim(),
+    feedlineLength: (a?.feedlineLength ?? "").toString().trim(),
+  });
+
+  const cleanCoord = (c?: Partial<ClosedownCoordinator>): ClosedownCoordinator => {
+    const mins = Number(c?.responseMinutes);
+    const validMins = [5, 10, 15, 20, 25, 30].includes(mins)
+      ? (mins as ClosedownMinutesOption)
+      : null;
+    return {
+      responseMinutes: validMins,
+      fullName: (c?.fullName ?? "").toString().trim(),
+      callsign: (c?.callsign ?? "").toString().trim().toUpperCase(),
+      mobilePhone: (c?.mobilePhone ?? "").toString().trim(),
+    };
+  };
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  return {
+    ok: true,
+    data: {
+      locationConsent: p.locationConsent,
+      applicantName: p.applicantName.trim(),
+      applicantCallsign: p.applicantCallsign.trim().toUpperCase(),
+      applicantAddress: cleanAddr(p.applicantAddress),
+      homePhone: (p.homePhone ?? "").toString().trim(),
+      mobilePhone: p.mobilePhone.trim(),
+      email: (p.email ?? "").toString().trim(),
+      stationProvince: p.stationProvince.trim(),
+      stationType: p.stationType,
+      reason: p.reason,
+      frequencyBands: p.frequencyBands.filter(
+        (b): b is FrequencyBandOption => b === "10m_28mhz" || b === "2m_144mhz",
+      ),
+      expectedFrequency1: (p.expectedFrequency1 ?? "").toString().trim(),
+      expectedFrequency2: (p.expectedFrequency2 ?? "").toString().trim(),
+      latitude: p.latitude.trim(),
+      longitude: p.longitude.trim(),
+      gridLocator: (p.gridLocator ?? "").toString().trim().toUpperCase(),
+      sameAddressAsApplicant: Boolean(p.sameAddressAsApplicant),
+      stationAddress: cleanAddr(p.stationAddress),
+      sameTxRxTransceiver: Boolean(p.sameTxRxTransceiver),
+      txBrand: (p.txBrand ?? "").toString().trim(),
+      txModel: (p.txModel ?? "").toString().trim(),
+      txPowerWatts: (p.txPowerWatts ?? "").toString().trim(),
+      rxBrand: (p.rxBrand ?? "").toString().trim(),
+      rxModel: (p.rxModel ?? "").toString().trim(),
+      supportsFmNarrow: p.supportsFmNarrow === "no" ? "no" : "yes",
+      supportsCtcss: p.supportsCtcss === "no" ? "no" : "yes",
+      dtmfSupport:
+        p.dtmfSupport === "hardware" ||
+        p.dtmfSupport === "software" ||
+        p.dtmfSupport === "no"
+          ? p.dtmfSupport
+          : "hardware",
+      sameTxRxAntenna: Boolean(p.sameTxRxAntenna),
+      txAntenna: cleanAntenna(p.txAntenna),
+      rxAntenna: cleanAntenna(p.rxAntenna),
+      coordinator1: cleanCoord(p.coordinator1),
+      coordinator2: cleanCoord(p.coordinator2),
+      dtmfInstructions: (p.dtmfInstructions ?? "").toString().trim(),
+      submittedDateIso: (p.submittedDateIso ?? todayIso).toString().trim() || todayIso,
+    },
+  };
+}
+
+function escapeCsvCell(val: string | number | null | undefined): string {
+  if (val === null || val === undefined) return "";
+  const s = String(val);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function applicationsToCsv(records: StationApplicationRecord[]): string {
+  const headers = [
+    "Reference Code",
+    "Status",
+    "Submitted At",
+    "Applicant Name",
+    "Callsign",
+    "Mobile",
+    "Email",
+    "Station Province",
+    "Station Type",
+    "Reason",
+    "Frequency 1",
+    "Frequency 2",
+    "Latitude",
+    "Longitude",
+    "Grid Locator",
+    "Location Consent",
+    "TX Brand/Model",
+    "TX Power (W)",
+    "Coordinator 1",
+    "Coordinator 1 Phone",
+    "Admin Note",
+  ];
+
+  const rows = records.map((r) =>
+    [
+      r.referenceCode,
+      APPLICATION_STATUS_LABELS[r.status],
+      r.createdAt,
+      r.payload.applicantName,
+      r.payload.applicantCallsign,
+      r.payload.mobilePhone,
+      r.payload.email,
+      r.payload.stationProvince,
+      STATION_TYPE_LABELS[r.payload.stationType],
+      APPLICATION_REASON_LABELS[r.payload.reason],
+      r.payload.expectedFrequency1,
+      r.payload.expectedFrequency2,
+      r.payload.latitude,
+      r.payload.longitude,
+      r.payload.gridLocator,
+      r.payload.locationConsent === "agree" ? "เห็นด้วย" : "ไม่เห็นด้วย/ปกปิด",
+      `${r.payload.txBrand} ${r.payload.txModel}`.trim(),
+      r.payload.txPowerWatts,
+      `${r.payload.coordinator1.fullName} (${r.payload.coordinator1.callsign})`.trim(),
+      r.payload.coordinator1.mobilePhone,
+      r.adminNote,
+    ]
+      .map(escapeCsvCell)
+      .join(","),
+  );
+
+  return "\uFEFF" + [headers.map(escapeCsvCell).join(","), ...rows].join("\r\n");
+}

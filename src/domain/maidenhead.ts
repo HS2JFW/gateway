@@ -64,6 +64,50 @@ export function maidenheadToLatLng(locator: string): Coordinates | null {
 }
 
 /**
+ * Converts latitude & longitude into a 6-character Maidenhead / IARU Grid Locator
+ * (e.g., 13.7563, 100.5018 -> "OK03GS").
+ */
+export function latLngToMaidenhead(lat: number, lng: number): string | null {
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat >= 90 ||
+    lng < -180 ||
+    lng >= 180
+  ) {
+    return null;
+  }
+
+  const adjLng = lng + 180;
+  const adjLat = lat + 90;
+
+  const fieldLng = Math.floor(adjLng / 20);
+  const fieldLat = Math.floor(adjLat / 10);
+
+  const remLng1 = adjLng - fieldLng * 20;
+  const remLat1 = adjLat - fieldLat * 10;
+
+  const squareLng = Math.floor(remLng1 / 2);
+  const squareLat = Math.floor(remLat1 / 1);
+
+  const remLng2 = remLng1 - squareLng * 2;
+  const remLat2 = remLat1 - squareLat * 1;
+
+  const subLng = Math.floor(remLng2 * 12);
+  const subLat = Math.floor(remLat2 * 24);
+
+  return (
+    String.fromCharCode(65 + fieldLng) +
+    String.fromCharCode(65 + fieldLat) +
+    String(squareLng) +
+    String(squareLat) +
+    String.fromCharCode(65 + Math.min(23, Math.max(0, subLng))) +
+    String.fromCharCode(65 + Math.min(23, Math.max(0, subLat)))
+  );
+}
+
+/**
  * Great-circle distance in kilometers using the Haversine formula.
  */
 export function haversineKm(a: Coordinates, b: Coordinates): number {

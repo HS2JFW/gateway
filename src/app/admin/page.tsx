@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { isAdminAuthenticated, isAdminConfigured } from "@/data/admin-auth";
+import { listStationApplications } from "@/data/applications-repo";
 import { getAdminSafeConfigView } from "@/data/config-store";
 import { listCoverageOverlays } from "@/data/coverage-loader";
 import { getGatewayDataset } from "@/data/sheets-repository";
@@ -46,6 +47,7 @@ export default async function AdminPage() {
 
   const config = getAdminSafeConfigView();
   const coverages = listCoverageOverlays();
+  const applications = listStationApplications();
 
   let dataset: GatewayDataset | null = null;
   let datasetError: string | null = null;
@@ -60,6 +62,7 @@ export default async function AdminPage() {
     <AdminDashboard
       initialConfig={config}
       initialCoverages={coverages}
+      initialApplications={applications}
       initialDataset={dataset}
       initialDatasetError={datasetError}
     />

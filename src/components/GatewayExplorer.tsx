@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   BarChart3,
+  FileText,
   Info,
   Map as MapIcon,
   Moon,
@@ -292,8 +294,17 @@ export function GatewayExplorer({
           ))}
         </nav>
 
-        {/* Right Actions: Theme Toggle */}
+        {/* Right Actions: AR-01 Apply Link + Theme Toggle */}
         <div className="flex items-center gap-1.5">
+          <Link
+            href="/apply"
+            className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white transition"
+            title="ยื่นแบบคำขอตั้งสถานีเชื่อมโยงโครงข่ายอื่น (AR-01)"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">ยื่นแบบ AR-01</span>
+          </Link>
+
           <button
             type="button"
             onClick={toggleTheme}

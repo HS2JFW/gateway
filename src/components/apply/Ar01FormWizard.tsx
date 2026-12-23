@@ -1,0 +1,1625 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  FileText,
+  LocateFixed,
+  Radio,
+  RotateCcw,
+  Send,
+} from "lucide-react";
+import {
+  APPLICATION_REASON_LABELS,
+  STATION_TYPE_LABELS,
+  type AntennaPatternOption,
+  type ApplicationReasonOption,
+  type Ar01FormPayload,
+  type ClosedownMinutesOption,
+  type FrequencyBandOption,
+  type StationTypeOption,
+} from "@/domain/ar01-types";
+import { latLngToMaidenhead } from "@/domain/maidenhead";
+import { LocationPickerMap } from "./LocationPickerMap";
+
+const DRAFT_STORAGE_KEY = "gatewaymap-ar01-draft-v1";
+
+const DTMF_TEMPLATE = `กด DTMF 0 เพื่อขอทราบสัญญาณเรียกขานและข้อมูลของสถานี
+กด DTMF ตามด้วยหมายเลขของสถานีปลายทาง เป็นการเชื่อมต่อกับสถานีอื่น
+กด DTMF # เพื่อถอนการเชื่อมต่อกับสถานีอื่น`;
+
+function createEmptyForm(): Ar01FormPayload {
+  return {
+    locationConsent: "agree",
+    applicantName: "",
+    applicantCallsign: "",
+    applicantAddress: {
+      addressLine: "",
+      subdistrict: "",
+      district: "",
+      province: "",
+      postalCode: "",
+    },
+    homePhone: "",
+    mobilePhone: "",
+    email: "",
+    stationProvince: "",
+    stationType: "echolink",
+    reason: "new",
+    frequencyBands: ["2m_144mhz"],
+    expectedFrequency1: "",
+    expectedFrequency2: "",
+    latitude: "",
+    longitude: "",
+    gridLocator: "",
+    sameAddressAsApplicant: true,
+    stationAddress: {
+      addressLine: "",
+      subdistrict: "",
+      district: "",
+      province: "",
+      postalCode: "",
+    },
+    sameTxRxTransceiver: true,
+    txBrand: "",
+    txModel: "",
+    txPowerWatts: "",
+    rxBrand: "",
+    rxModel: "",
+    supportsFmNarrow: "yes",
+    supportsCtcss: "yes",
+    dtmfSupport: "hardware",
+    sameTxRxAntenna: true,
+    txAntenna: {
+      pattern: "omni",
+      description: "",
+      azimuthDeg: "0",
+      gainDbd: "",
+      heightMeters: "",
+      feedlineType: "",
+      feedlineLength: "",
+    },
+    rxAntenna: {
+      pattern: "omni",
+      description: "",
+      azimuthDeg: "0",
+      gainDbd: "",
+      heightMeters: "",
+      feedlineType: "",
+      feedlineLength: "",
+    },
+    coordinator1: {
+      responseMinutes: 10,
+      fullName: "",
+      callsign: "",
+      mobilePhone: "",
+    },
+    coordinator2: {
+      responseMinutes: null,
+      fullName: "",
+      callsign: "",
+      mobilePhone: "",
+    },
+    dtmfInstructions: DTMF_TEMPLATE,
+    submittedDateIso: new Date().toISOString().slice(0, 10),
+  };
+}
+
+const STEPS = [
+  { id: 1, label: "ส่วนที่ 1-2", title: "ความยินยอม & ผู้ขออนุญาต" },
+  { id: 2, label: "ส่วนที่ 3", title: "ข้อมูลการให้บริการ" },
+  { id: 3, label: "ส่วนที่ 4", title: "ตำแหน่งที่ตั้งสถานี" },
+  { id: 4, label: "ส่วนที่ 5", title: "ข้อมูลอุปกรณ์ & สายอากาศ" },
+  { id: 5, label: "ส่วนที่ 6-7", title: "Closedown & DTMF" },
+  { id: 6, label: "ส่วนที่ 8", title: "ตรวจสอบ & ยืนยันส่ง" },
+];
+
+export function Ar01FormWizard() {
+  const [step, setStep] = useState(1);
+  const [form, setForm] = useState<Ar01FormPayload>(createEmptyForm);
+  const [honeypot, setHoneypot] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<{
+    referenceCode: string;
+    pdfUrl: string;
+    createdAt: string;
+  } | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
+  // Restore draft from localStorage
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<Ar01FormPayload>;
+        setForm((prev) => ({ ...prev, ...parsed }));
+      }
+    } catch {
+      // ignore corrupted draft
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  // Auto-save draft
+  useEffect(() => {
+    if (!hydrated || receipt) return;
+    try {
+      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
+    } catch {
+      // ignore quota error
+    }
+  }, [form, hydrated, receipt]);
+
+  const handlePickCoords = (lat: number, lng: number) => {
+    const grid = latLngToMaidenhead(lat, lng) ?? "";
+    setForm((prev) => ({
+      ...prev,
+      latitude: lat.toFixed(6),
+      longitude: lng.toFixed(6),
+      gridLocator: grid || prev.gridLocator,
+    }));
+  };
+
+  const handleUseGps = () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition((pos) => {
+      handlePickCoords(pos.coords.latitude, pos.coords.longitude);
+    });
+  };
+
+  const toggleBand = (band: FrequencyBandOption) => {
+    setForm((prev) => {
+      const exists = prev.frequencyBands.includes(band);
+      const next = exists
+        ? prev.frequencyBands.filter((b) => b !== band)
+        : [...prev.frequencyBands, band];
+      return { ...prev, frequencyBands: next };
+    });
+  };
+
+  const handleResetDraft = () => {
+    window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+    setForm(createEmptyForm());
+    setStep(1);
+    setError(null);
+  };
+
+  const handleSubmit = async () => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, website: honeypot }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "ไม่สามารถบันทึกคำขอได้ กรุณาตรวจสอบข้อมูล");
+        setSubmitting(false);
+        return;
+      }
+      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      setReceipt({
+        referenceCode: data.referenceCode,
+        pdfUrl: data.pdfUrl,
+        createdAt: data.createdAt,
+      });
+    } catch {
+      setError("ไม่สามารถติดต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const inputClass =
+    "w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
+  const labelClass =
+    "block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1";
+
+  const parsedLat = Number(form.latitude);
+  const parsedLng = Number(form.longitude);
+  const validLat =
+    form.latitude.trim() !== "" && Number.isFinite(parsedLat) ? parsedLat : null;
+  const validLng =
+    form.longitude.trim() !== "" && Number.isFinite(parsedLng) ? parsedLng : null;
+
+  // Success Receipt Screen
+  if (receipt) {
+    return (
+      <div className="max-w-xl mx-auto py-10 px-4">
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg p-6 sm:p-8 text-center space-y-5">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-8 h-8" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              บันทึกแบบคำขอ AR-01 เรียบร้อยแล้ว
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              ข้อมูลถูกบันทึกลงฐานข้อมูลของระบบแล้ว สามารถดาวน์โหลดไฟล์ PDF เพื่อพิมพ์ลงนามและยื่นต่อสมาคมฯ / กสทช. ได้ทันที
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 space-y-1">
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              เลขที่อ้างอิงคำขอ (Reference Code)
+            </div>
+            <div className="font-mono text-lg font-bold text-blue-600 dark:text-blue-400">
+              {receipt.referenceCode}
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <a
+              href={receipt.pdfUrl}
+              className="flex-1 h-11 inline-flex items-center justify-center gap-2 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition"
+            >
+              <Download className="w-4 h-4" />
+              <span>ดาวน์โหลดแบบฟอร์ม AR-01 (PDF)</span>
+            </a>
+            <Link
+              href="/"
+              className="h-11 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+            >
+              กลับหน้าแผนที่
+            </Link>
+          </div>
+
+          <p className="text-[11px] text-slate-400">
+            หมายเหตุ: เพื่อคุ้มครองข้อมูลส่วนบุคคล (PDPA) กรุณาดาวน์โหลดไฟล์ PDF เก็บไว้ทันทีก่อนปิดหน้านี้
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-12">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-20 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>แผนที่</span>
+          </Link>
+          <span className="text-slate-300 dark:text-slate-700">|</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <Radio className="w-4 h-4 text-blue-600 shrink-0" />
+            <h1 className="text-sm sm:text-base font-bold truncate">
+              ยื่นคำขอตั้งสถานีเชื่อมโยงโครงข่ายอื่น (แบบ AR-01)
+            </h1>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleResetDraft}
+          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-600 transition shrink-0"
+          title="ล้างข้อมูลร่างที่กรอกค้างไว้"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">ล้างร่าง</span>
+        </button>
+      </header>
+
+      <div className="max-w-3xl mx-auto px-4 pt-6 space-y-5">
+        {/* Stepper */}
+        <nav aria-label="ขั้นตอนการกรอก AR-01" className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+          {STEPS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setStep(s.id)}
+              className={`rounded-xl px-2.5 py-2 text-left border transition ${
+                step === s.id
+                  ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                  : step > s.id
+                    ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200"
+                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400"
+              }`}
+            >
+              <div className="text-[10px] font-semibold opacity-80">{s.label}</div>
+              <div className="text-[11px] font-medium truncate">{s.title}</div>
+            </button>
+          ))}
+        </nav>
+
+        {/* Honeypot (hidden from humans) */}
+        <input
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+          className="hidden"
+          aria-hidden="true"
+        />
+
+        {error && (
+          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+            {error}
+          </div>
+        )}
+
+        {/* Form Card */}
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs p-5 sm:p-6 space-y-6">
+          {/* STEP 1: Section 1 & 2 */}
+          {step === 1 && (
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <h2 className="text-base font-bold flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-blue-600" />
+                  ส่วนที่ ๑ การเก็บรักษาข้อมูล
+                </h2>
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4 text-xs text-slate-600 dark:text-slate-300 space-y-2">
+                  <p>
+                    ข้อมูลในแบบฟอร์ม AR-01 (คท.0-566/00) จะใช้ประกอบการพิจารณาอนุญาตโดยสำนักงาน กสทช. และสมาคมวิทยุสมัครเล่นควบคุมข่าย โดยข้อมูลสาธารณะที่แสดงบนเว็บไซต์ ได้แก่ สัญญาณเรียกขานสถานี, ความถี่, วิธีการใช้งาน และสัญญาณเรียกขานผู้รับใบอนุญาต
+                  </p>
+                  <p className="font-semibold text-slate-800 dark:text-slate-100">
+                    ความประสงค์เกี่ยวกับการแสดงตำแหน่งที่แท้จริงของที่ตั้งสถานี:
+                  </p>
+                  <div className="flex flex-wrap gap-4 pt-1">
+                    <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-medium">
+                      <input
+                        type="radio"
+                        name="locationConsent"
+                        checked={form.locationConsent === "agree"}
+                        onChange={() =>
+                          setForm({ ...form, locationConsent: "agree" })
+                        }
+                      />
+                      <span>เห็นด้วย (แสดงตำแหน่งที่แท้จริง)</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-medium">
+                      <input
+                        type="radio"
+                        name="locationConsent"
+                        checked={form.locationConsent === "disagree"}
+                        onChange={() =>
+                          setForm({ ...form, locationConsent: "disagree" })
+                        }
+                      />
+                      <span>ไม่เห็นด้วย / ปกปิด</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <h2 className="text-base font-bold">ส่วนที่ ๒ ข้อมูลผู้ขอรับอนุญาต</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className={labelClass}>ชื่อ - นามสกุล *</label>
+                    <input
+                      type="text"
+                      value={form.applicantName}
+                      onChange={(e) =>
+                        setForm({ ...form, applicantName: e.target.value })
+                      }
+                      placeholder="นาย/นาง/นางสาว ..."
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>สัญญาณเรียกขาน (Call sign) *</label>
+                    <input
+                      type="text"
+                      value={form.applicantCallsign}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          applicantCallsign: e.target.value.toUpperCase(),
+                        })
+                      }
+                      placeholder="เช่น HS2JFW, E25BA"
+                      className={`${inputClass} font-mono uppercase`}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>ที่อยู่</label>
+                    <input
+                      type="text"
+                      value={form.applicantAddress.addressLine}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          applicantAddress: {
+                            ...form.applicantAddress,
+                            addressLine: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="บ้านเลขที่ หมู่ ซอย ถนน"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>ตำบล / แขวง</label>
+                    <input
+                      type="text"
+                      value={form.applicantAddress.subdistrict}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          applicantAddress: {
+                            ...form.applicantAddress,
+                            subdistrict: e.target.value,
+                          },
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>อำเภอ / เขต</label>
+                    <input
+                      type="text"
+                      value={form.applicantAddress.district}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          applicantAddress: {
+                            ...form.applicantAddress,
+                            district: e.target.value,
+                          },
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>จังหวัด</label>
+                    <input
+                      type="text"
+                      value={form.applicantAddress.province}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          applicantAddress: {
+                            ...form.applicantAddress,
+                            province: e.target.value,
+                          },
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>รหัสไปรษณีย์</label>
+                    <input
+                      type="text"
+                      value={form.applicantAddress.postalCode}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          applicantAddress: {
+                            ...form.applicantAddress,
+                            postalCode: e.target.value,
+                          },
+                        })
+                      }
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>โทรศัพท์เคลื่อนที่ *</label>
+                    <input
+                      type="tel"
+                      value={form.mobilePhone}
+                      onChange={(e) =>
+                        setForm({ ...form, mobilePhone: e.target.value })
+                      }
+                      placeholder="08X-XXXXXXX"
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>โทรศัพท์บ้าน</label>
+                    <input
+                      type="tel"
+                      value={form.homePhone}
+                      onChange={(e) =>
+                        setForm({ ...form, homePhone: e.target.value })
+                      }
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className={labelClass}>E-mail</label>
+                    <input
+                      type="email"
+                      value={form.email}
+                      onChange={(e) =>
+                        setForm({ ...form, email: e.target.value })
+                      }
+                      placeholder="callsign@example.com"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2: Section 3 */}
+          {step === 2 && (
+            <div className="space-y-5">
+              <h2 className="text-base font-bold">ส่วนที่ ๓ ข้อมูลการให้บริการ</h2>
+
+              <div>
+                <label className={labelClass}>จังหวัดที่ตั้งของสถานี *</label>
+                <input
+                  type="text"
+                  value={form.stationProvince}
+                  onChange={(e) =>
+                    setForm({ ...form, stationProvince: e.target.value })
+                  }
+                  placeholder="เช่น เชียงราย, กรุงเทพมหานคร, ชลบุรี"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>ประเภทของสถานี *</label>
+                <div className="grid grid-cols-1 gap-2 mt-1">
+                  {(
+                    Object.entries(STATION_TYPE_LABELS) as [
+                      StationTypeOption,
+                      string,
+                    ][]
+                  ).map(([val, label]) => (
+                    <label
+                      key={val}
+                      className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer text-sm transition ${
+                        form.stationType === val
+                          ? "bg-blue-50 dark:bg-blue-950/40 border-blue-400 dark:border-blue-700 font-medium"
+                          : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="stationType"
+                        checked={form.stationType === val}
+                        onChange={() => setForm({ ...form, stationType: val })}
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>เหตุผลที่ขอรับอนุญาต *</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+                  {(
+                    Object.entries(APPLICATION_REASON_LABELS) as [
+                      ApplicationReasonOption,
+                      string,
+                    ][]
+                  ).map(([val, label]) => (
+                    <label
+                      key={val}
+                      className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer text-sm ${
+                        form.reason === val
+                          ? "bg-blue-50 dark:bg-blue-950/40 border-blue-400 dark:border-blue-700 font-medium"
+                          : "border-slate-200 dark:border-slate-800"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="reason"
+                        checked={form.reason === val}
+                        onChange={() => setForm({ ...form, reason: val })}
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>ย่านความถี่ที่ขอรับอนุญาต *</label>
+                <div className="flex flex-wrap gap-3 mt-1">
+                  {(
+                    [
+                      ["10m_28mhz", "๑๐ เมตร (28 MHz)"],
+                      ["2m_144mhz", "๒ เมตร (144 MHz)"],
+                    ] as [FrequencyBandOption, string][]
+                  ).map(([val, label]) => (
+                    <label
+                      key={val}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.frequencyBands.includes(val)}
+                        onChange={() => toggleBand(val)}
+                      />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelClass}>ความถี่ที่คาดว่าจะใช้งาน (ความถี่ที่ ๑)</label>
+                  <input
+                    type="text"
+                    value={form.expectedFrequency1}
+                    onChange={(e) =>
+                      setForm({ ...form, expectedFrequency1: e.target.value })
+                    }
+                    placeholder="เช่น 145.7500 MHz"
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>ความถี่ที่คาดว่าจะใช้งาน (ความถี่ที่ ๒)</label>
+                  <input
+                    type="text"
+                    value={form.expectedFrequency2}
+                    onChange={(e) =>
+                      setForm({ ...form, expectedFrequency2: e.target.value })
+                    }
+                    placeholder="เช่น 145.7625 MHz (ถ้ามี)"
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Section 4 */}
+          {step === 3 && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-base font-bold">ส่วนที่ ๔ ตำแหน่งที่ตั้งสถานี</h2>
+                <button
+                  type="button"
+                  onClick={handleUseGps}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                >
+                  <LocateFixed className="w-3.5 h-3.5 text-blue-600" />
+                  <span>ใช้พิกัด GPS ปัจจุบัน</span>
+                </button>
+              </div>
+
+              <LocationPickerMap
+                latitude={validLat}
+                longitude={validLng}
+                onPick={handlePickCoords}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className={labelClass}>Latitude (WGS84 Decimal) *</label>
+                  <input
+                    type="text"
+                    value={form.latitude}
+                    onChange={(e) => {
+                      const latStr = e.target.value;
+                      const nLat = Number(latStr);
+                      const nLng = Number(form.longitude);
+                      const grid =
+                        latStr.trim() &&
+                        form.longitude.trim() &&
+                        Number.isFinite(nLat) &&
+                        Number.isFinite(nLng)
+                          ? latLngToMaidenhead(nLat, nLng)
+                          : null;
+                      setForm({
+                        ...form,
+                        latitude: latStr,
+                        ...(grid ? { gridLocator: grid } : {}),
+                      });
+                    }}
+                    placeholder="13.756300"
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Longitude (WGS84 Decimal) *</label>
+                  <input
+                    type="text"
+                    value={form.longitude}
+                    onChange={(e) => {
+                      const lngStr = e.target.value;
+                      const nLat = Number(form.latitude);
+                      const nLng = Number(lngStr);
+                      const grid =
+                        form.latitude.trim() &&
+                        lngStr.trim() &&
+                        Number.isFinite(nLat) &&
+                        Number.isFinite(nLng)
+                          ? latLngToMaidenhead(nLat, nLng)
+                          : null;
+                      setForm({
+                        ...form,
+                        longitude: lngStr,
+                        ...(grid ? { gridLocator: grid } : {}),
+                      });
+                    }}
+                    placeholder="100.501800"
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>IARU Grid Locator (6 หลัก)</label>
+                  <input
+                    type="text"
+                    value={form.gridLocator}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        gridLocator: e.target.value.toUpperCase(),
+                      })
+                    }
+                    placeholder="OK03GS"
+                    className={`${inputClass} font-mono uppercase`}
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.sameAddressAsApplicant}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        sameAddressAsApplicant: e.target.checked,
+                      })
+                    }
+                  />
+                  <span>สถานที่ตั้งสถานีเป็นที่เดียวกับที่อยู่ของผู้ขอรับอนุญาต</span>
+                </label>
+
+                {!form.sameAddressAsApplicant && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    <div className="sm:col-span-2">
+                      <label className={labelClass}>ที่อยู่สถานที่ตั้งสถานี</label>
+                      <input
+                        type="text"
+                        value={form.stationAddress.addressLine}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            stationAddress: {
+                              ...form.stationAddress,
+                              addressLine: e.target.value,
+                            },
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>ตำบล / แขวง</label>
+                      <input
+                        type="text"
+                        value={form.stationAddress.subdistrict}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            stationAddress: {
+                              ...form.stationAddress,
+                              subdistrict: e.target.value,
+                            },
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>อำเภอ / เขต</label>
+                      <input
+                        type="text"
+                        value={form.stationAddress.district}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            stationAddress: {
+                              ...form.stationAddress,
+                              district: e.target.value,
+                            },
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>จังหวัด</label>
+                      <input
+                        type="text"
+                        value={form.stationAddress.province}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            stationAddress: {
+                              ...form.stationAddress,
+                              province: e.target.value,
+                            },
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>รหัสไปรษณีย์</label>
+                      <input
+                        type="text"
+                        value={form.stationAddress.postalCode}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            stationAddress: {
+                              ...form.stationAddress,
+                              postalCode: e.target.value,
+                            },
+                          })
+                        }
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Section 5 */}
+          {step === 4 && (
+            <div className="space-y-6">
+              <h2 className="text-base font-bold">ส่วนที่ ๕ ข้อมูลอุปกรณ์และสายอากาศ</h2>
+
+              <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.sameTxRxTransceiver}
+                  onChange={(e) =>
+                    setForm({ ...form, sameTxRxTransceiver: e.target.checked })
+                  }
+                />
+                <span>เครื่องวิทยุคมนาคม ภาคส่งและภาครับ เป็นเครื่องเดียวกัน</span>
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className={labelClass}>ตราอักษร (ภาคส่ง)</label>
+                  <input
+                    type="text"
+                    value={form.txBrand}
+                    onChange={(e) => setForm({ ...form, txBrand: e.target.value })}
+                    placeholder="เช่น ICOM, YAESU"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>รุ่น (ภาคส่ง)</label>
+                  <input
+                    type="text"
+                    value={form.txModel}
+                    onChange={(e) => setForm({ ...form, txModel: e.target.value })}
+                    placeholder="เช่น IC-2300-T"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>กำลังส่ง (วัตต์)</label>
+                  <input
+                    type="text"
+                    value={form.txPowerWatts}
+                    onChange={(e) =>
+                      setForm({ ...form, txPowerWatts: e.target.value })
+                    }
+                    placeholder="เช่น 10"
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+              </div>
+
+              {!form.sameTxRxTransceiver && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className={labelClass}>ตราอักษร (ภาครับ)</label>
+                    <input
+                      type="text"
+                      value={form.rxBrand}
+                      onChange={(e) =>
+                        setForm({ ...form, rxBrand: e.target.value })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>รุ่น (ภาครับ)</label>
+                    <input
+                      type="text"
+                      value={form.rxModel}
+                      onChange={(e) =>
+                        setForm({ ...form, rxModel: e.target.value })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                  <label className={labelClass}>รองรับ FM Narrow</label>
+                  <select
+                    value={form.supportsFmNarrow}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        supportsFmNarrow: e.target.value as "yes" | "no",
+                      })
+                    }
+                    className={inputClass}
+                  >
+                    <option value="yes">รองรับ</option>
+                    <option value="no">ไม่รองรับ</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>รองรับ CTCSS</label>
+                  <select
+                    value={form.supportsCtcss}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        supportsCtcss: e.target.value as "yes" | "no",
+                      })
+                    }
+                    className={inputClass}
+                  >
+                    <option value="yes">รองรับ</option>
+                    <option value="no">ไม่รองรับ</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>รองรับ DTMF</label>
+                  <select
+                    value={form.dtmfSupport}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        dtmfSupport: e.target.value as
+                          | "hardware"
+                          | "software"
+                          | "no",
+                      })
+                    }
+                    className={inputClass}
+                  >
+                    <option value="hardware">รองรับด้วย Hardware</option>
+                    <option value="software">รองรับด้วย Software</option>
+                    <option value="no">ไม่รองรับ</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Antenna TX */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-4">
+                <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.sameTxRxAntenna}
+                    onChange={(e) =>
+                      setForm({ ...form, sameTxRxAntenna: e.target.checked })
+                    }
+                  />
+                  <span>สายอากาศภาคส่งและภาครับ เป็นต้นเดียวกัน</span>
+                </label>
+
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  สายอากาศ — ภาคส่ง
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className={labelClass}>ชนิดสายอากาศ</label>
+                    <select
+                      value={form.txAntenna.pattern}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          txAntenna: {
+                            ...form.txAntenna,
+                            pattern: e.target.value as AntennaPatternOption | "",
+                          },
+                        })
+                      }
+                      className={inputClass}
+                    >
+                      <option value="omni">รอบตัว</option>
+                      <option value="semi_omni">กึ่งรอบตัว</option>
+                      <option value="directional">ทิศทาง</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelClass}>อัตราขยาย (dBd)</label>
+                    <input
+                      type="text"
+                      value={form.txAntenna.gainDbd}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          txAntenna: { ...form.txAntenna, gainDbd: e.target.value },
+                        })
+                      }
+                      placeholder="เช่น 6.5"
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>ความสูงจากพื้นดิน (เมตร)</label>
+                    <input
+                      type="text"
+                      value={form.txAntenna.heightMeters}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          txAntenna: {
+                            ...form.txAntenna,
+                            heightMeters: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="เช่น 15"
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>ทิศทาง (องศา, เหนือ = 0)</label>
+                    <input
+                      type="text"
+                      value={form.txAntenna.azimuthDeg}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          txAntenna: {
+                            ...form.txAntenna,
+                            azimuthDeg: e.target.value,
+                          },
+                        })
+                      }
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>ชนิดสายนำสัญญาณ</label>
+                    <input
+                      type="text"
+                      value={form.txAntenna.feedlineType}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          txAntenna: {
+                            ...form.txAntenna,
+                            feedlineType: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="เช่น RG-8, 10D-FB"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>ความยาวสายนำสัญญาณ</label>
+                    <input
+                      type="text"
+                      value={form.txAntenna.feedlineLength}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          txAntenna: {
+                            ...form.txAntenna,
+                            feedlineLength: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="เช่น 20 เมตร"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className={labelClass}>
+                      อธิบายลักษณะสายอากาศเพิ่มเติม (รุ่น, ผู้ผลิต, ลักษณะการติดตั้ง)
+                    </label>
+                    <input
+                      type="text"
+                      value={form.txAntenna.description}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          txAntenna: {
+                            ...form.txAntenna,
+                            description: e.target.value,
+                          },
+                        })
+                      }
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                {!form.sameTxRxAntenna && (
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-4">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      สายอากาศ — ภาครับ
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className={labelClass}>ชนิดสายอากาศ</label>
+                        <select
+                          value={form.rxAntenna.pattern}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              rxAntenna: {
+                                ...form.rxAntenna,
+                                pattern: e.target.value as
+                                  | AntennaPatternOption
+                                  | "",
+                              },
+                            })
+                          }
+                          className={inputClass}
+                        >
+                          <option value="omni">รอบตัว</option>
+                          <option value="semi_omni">กึ่งรอบตัว</option>
+                          <option value="directional">ทิศทาง</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className={labelClass}>อัตราขยาย (dBd)</label>
+                        <input
+                          type="text"
+                          value={form.rxAntenna.gainDbd}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              rxAntenna: {
+                                ...form.rxAntenna,
+                                gainDbd: e.target.value,
+                              },
+                            })
+                          }
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>ความสูงจากพื้นดิน (เมตร)</label>
+                        <input
+                          type="text"
+                          value={form.rxAntenna.heightMeters}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              rxAntenna: {
+                                ...form.rxAntenna,
+                                heightMeters: e.target.value,
+                              },
+                            })
+                          }
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>ชนิดสายนำสัญญาณ</label>
+                        <input
+                          type="text"
+                          value={form.rxAntenna.feedlineType}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              rxAntenna: {
+                                ...form.rxAntenna,
+                                feedlineType: e.target.value,
+                              },
+                            })
+                          }
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>ความยาวสายนำสัญญาณ</label>
+                        <input
+                          type="text"
+                          value={form.rxAntenna.feedlineLength}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              rxAntenna: {
+                                ...form.rxAntenna,
+                                feedlineLength: e.target.value,
+                              },
+                            })
+                          }
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>ทิศทาง (องศา)</label>
+                        <input
+                          type="text"
+                          value={form.rxAntenna.azimuthDeg}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              rxAntenna: {
+                                ...form.rxAntenna,
+                                azimuthDeg: e.target.value,
+                              },
+                            })
+                          }
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* STEP 5: Section 6 & 7 */}
+          {step === 5 && (
+            <div className="space-y-6">
+              <div className="space-y-4">
+                <h2 className="text-base font-bold">
+                  ส่วนที่ ๖ ผู้ประสานงานกรณีต้องการปิดการใช้งาน (Closedown)
+                </h2>
+
+                {/* Coordinator 1 */}
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold">ผู้ประสานงานที่ ๑ *</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          coordinator1: {
+                            ...form.coordinator1,
+                            fullName: form.applicantName,
+                            callsign: form.applicantCallsign,
+                            mobilePhone: form.mobilePhone,
+                          },
+                        })
+                      }
+                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                    >
+                      ใช้ข้อมูลผู้ขอรับอนุญาต
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>เวลาที่สามารถปิดสถานีได้ (นาที)</label>
+                    <div className="flex flex-wrap gap-2">
+                      {([5, 10, 15, 20, 25, 30] as ClosedownMinutesOption[]).map(
+                        (m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() =>
+                              setForm({
+                                ...form,
+                                coordinator1: {
+                                  ...form.coordinator1,
+                                  responseMinutes: m,
+                                },
+                              })
+                            }
+                            className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition ${
+                              form.coordinator1.responseMinutes === m
+                                ? "bg-blue-600 text-white border-blue-600"
+                                : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+                            }`}
+                          >
+                            {m} นาที
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className={labelClass}>ชื่อ - นามสกุล *</label>
+                      <input
+                        type="text"
+                        value={form.coordinator1.fullName}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            coordinator1: {
+                              ...form.coordinator1,
+                              fullName: e.target.value,
+                            },
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>สัญญาณเรียกขาน</label>
+                      <input
+                        type="text"
+                        value={form.coordinator1.callsign}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            coordinator1: {
+                              ...form.coordinator1,
+                              callsign: e.target.value.toUpperCase(),
+                            },
+                          })
+                        }
+                        className={`${inputClass} font-mono uppercase`}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>โทรศัพท์เคลื่อนที่ *</label>
+                      <input
+                        type="tel"
+                        value={form.coordinator1.mobilePhone}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            coordinator1: {
+                              ...form.coordinator1,
+                              mobilePhone: e.target.value,
+                            },
+                          })
+                        }
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Coordinator 2 (Optional) */}
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                  <div className="text-xs font-bold">
+                    ผู้ประสานงานที่ ๒ (ไม่บังคับ)
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {([5, 10, 15, 20, 25, 30] as ClosedownMinutesOption[]).map(
+                      (m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              coordinator2: {
+                                ...form.coordinator2,
+                                responseMinutes:
+                                  form.coordinator2.responseMinutes === m
+                                    ? null
+                                    : m,
+                              },
+                            })
+                          }
+                          className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition ${
+                            form.coordinator2.responseMinutes === m
+                              ? "bg-blue-600 text-white border-blue-600"
+                              : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
+                          }`}
+                        >
+                          {m} นาที
+                        </button>
+                      ),
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className={labelClass}>ชื่อ - นามสกุล</label>
+                      <input
+                        type="text"
+                        value={form.coordinator2.fullName}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            coordinator2: {
+                              ...form.coordinator2,
+                              fullName: e.target.value,
+                            },
+                          })
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>สัญญาณเรียกขาน</label>
+                      <input
+                        type="text"
+                        value={form.coordinator2.callsign}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            coordinator2: {
+                              ...form.coordinator2,
+                              callsign: e.target.value.toUpperCase(),
+                            },
+                          })
+                        }
+                        className={`${inputClass} font-mono uppercase`}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>โทรศัพท์เคลื่อนที่</label>
+                      <input
+                        type="tel"
+                        value={form.coordinator2.mobilePhone}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            coordinator2: {
+                              ...form.coordinator2,
+                              mobilePhone: e.target.value,
+                            },
+                          })
+                        }
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 7 DTMF */}
+              <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-bold">
+                    ส่วนที่ ๗ วิธีการใช้งานสถานีด้วย DTMF
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm({ ...form, dtmfInstructions: DTMF_TEMPLATE })
+                    }
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    ใส่ข้อความตัวอย่าง
+                  </button>
+                </div>
+                <textarea
+                  rows={5}
+                  value={form.dtmfInstructions}
+                  onChange={(e) =>
+                    setForm({ ...form, dtmfInstructions: e.target.value })
+                  }
+                  className="w-full p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* STEP 6: Section 8 Review & Submit */}
+          {step === 6 && (
+            <div className="space-y-5">
+              <h2 className="text-base font-bold">
+                ส่วนที่ ๘ ตรวจสอบข้อมูลและรับรองเอกสาร
+              </h2>
+
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4 text-sm space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-slate-500">ผู้ขอรับอนุญาต: </span>
+                    <strong>
+                      {form.applicantName || "-"} ({form.applicantCallsign || "-"})
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">เบอร์โทร: </span>
+                    <strong className="font-mono">{form.mobilePhone || "-"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">จังหวัดที่ตั้งสถานี: </span>
+                    <strong>{form.stationProvince || "-"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ประเภทสถานี: </span>
+                    <strong>{STATION_TYPE_LABELS[form.stationType]}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">เหตุผล: </span>
+                    <strong>{APPLICATION_REASON_LABELS[form.reason]}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ความถี่: </span>
+                    <strong className="font-mono">
+                      {form.expectedFrequency1 || "-"}
+                      {form.expectedFrequency2 ? ` / ${form.expectedFrequency2}` : ""}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">พิกัด / Grid: </span>
+                    <strong className="font-mono">
+                      {form.latitude || "-"}, {form.longitude || "-"} ({form.gridLocator || "-"})
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ผู้ประสานงานปิดสถานี: </span>
+                    <strong>
+                      {form.coordinator1.fullName || "-"} ({form.coordinator1.mobilePhone || "-"})
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>วันที่ยื่นคำขอ (จะแสดงเป็น พ.ศ. ใน PDF)</label>
+                <input
+                  type="date"
+                  value={form.submittedDateIso}
+                  onChange={(e) =>
+                    setForm({ ...form, submittedDateIso: e.target.value })
+                  }
+                  className={`${inputClass} max-w-xs font-mono`}
+                />
+              </div>
+
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                ข้าพเจ้าเข้าใจและยินดีให้ความร่วมมือในการให้ข้อมูลเพิ่มเติม หากได้รับการร้องขอหรือการตรวจสอบการใช้งานความถี่ใกล้เคียง เพื่อการอนุญาตให้กับสถานีวิทยุสมัครเล่นอื่นๆ รวมถึงการร้องขอให้เปลี่ยนความถี่ในภายหลังที่ได้รับอนุญาต และขอรับรองว่าข้อมูลดังกล่าวข้างต้นเป็นความจริงทุกประการ
+              </p>
+            </div>
+          )}
+
+          {/* Footer Navigation */}
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              disabled={step === 1}
+              onClick={() => setStep((s) => Math.max(1, s - 1))}
+              className="h-10 inline-flex items-center gap-1.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>ย้อนกลับ</span>
+            </button>
+
+            {step < 6 ? (
+              <button
+                type="button"
+                onClick={() => setStep((s) => Math.min(6, s + 1))}
+                className="h-10 inline-flex items-center gap-1.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition"
+              >
+                <span>ถัดไป</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleSubmit}
+                className="h-10 inline-flex items-center gap-2 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold transition"
+              >
+                <Send className="w-4 h-4" />
+                <span>
+                  {submitting
+                    ? "กำลังบันทึกและสร้าง PDF..."
+                    : "บันทึกข้อมูลและออกไฟล์ PDF (AR-01)"}
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
