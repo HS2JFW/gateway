@@ -401,15 +401,34 @@ export function AdminDashboard({
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col lg:flex-row gap-6">
-        {/* Left Sidebar Navigation (Super Admin only) */}
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 flex flex-col lg:flex-row gap-6">
+        {/* Left Sidebar Navigation (Desktop fixed sidebar + Mobile Slide-over Drawer) */}
         {isSuperAdmin && (
-          <aside
-            className={`${
-              mobileMenuOpen ? "block" : "hidden"
-            } lg:block lg:w-60 shrink-0 space-y-4`}
-          >
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 space-y-4 lg:sticky lg:top-20">
+          <>
+            {mobileMenuOpen && (
+              <div
+                className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] z-40 lg:hidden"
+                onClick={() => setMobileMenuOpen(false)}
+              />
+            )}
+            <aside
+              className={`${
+                mobileMenuOpen
+                  ? "fixed inset-y-0 left-0 z-50 w-72 p-4 bg-white dark:bg-slate-900 shadow-2xl overflow-y-auto"
+                  : "hidden"
+              } lg:block lg:static lg:z-auto lg:w-60 lg:p-0 lg:bg-transparent lg:shadow-none shrink-0 space-y-4`}
+            >
+              <div className="lg:hidden flex items-center justify-between pb-3 mb-2 border-b border-slate-200 dark:border-slate-800">
+                <span className="text-sm font-bold">เมนูผู้ดูแลระบบ</span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="lg:rounded-2xl lg:bg-white lg:dark:bg-slate-900 lg:border lg:border-slate-200 lg:dark:border-slate-800 lg:p-3 space-y-4 lg:sticky lg:top-20">
               {(
                 [
                   {
@@ -469,8 +488,9 @@ export function AdminDashboard({
                   ))}
                 </div>
               ))}
-            </div>
-          </aside>
+              </div>
+            </aside>
+          </>
         )}
 
         {/* Main Workspace Content */}

@@ -73,7 +73,7 @@ export function StationDetailDrawer({
   return (
     <aside
       aria-label={`รายละเอียดสถานี ${station.callsign}`}
-      className="fixed inset-x-0 bottom-0 z-30 max-h-[82vh] md:inset-y-0 md:left-auto md:right-0 md:top-14 md:max-h-none md:w-[400px] bg-white dark:bg-slate-900 border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col rounded-t-2xl md:rounded-none"
+      className="fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] md:inset-y-0 md:left-auto md:right-0 md:top-14 md:max-h-none md:w-[400px] bg-white dark:bg-slate-900 border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col rounded-t-3xl md:rounded-none"
     >
       {/* Mobile drag handle */}
       <div className="md:hidden flex justify-center pt-2 pb-1">
@@ -345,7 +345,7 @@ export function StationDetailDrawer({
       </div>
 
       {/* Footer Actions */}
-      <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex items-center gap-2">
+      <div className="px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:pb-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex items-center gap-2">
         {googleMapsUrl && (
           <a
             href={googleMapsUrl}

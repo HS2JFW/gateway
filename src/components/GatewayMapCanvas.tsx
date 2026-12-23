@@ -461,8 +461,8 @@ export function GatewayMapCanvas({
     <div className="relative w-full h-full">
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Basemap switcher & Reset view controls (positioned bottom-right / above legend so floating search bar stays unobstructed) */}
-      <div className="absolute bottom-20 md:bottom-6 right-3 z-10 flex flex-col items-end gap-2">
+      {/* Basemap switcher & Reset view controls */}
+      <div className="absolute bottom-4 md:bottom-6 right-3 z-10 flex flex-col items-end gap-2">
         <div className="relative">
           {showBasemapMenu && (
             <div className="mb-1.5 p-1.5 rounded-xl shadow-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 flex flex-col gap-0.5 min-w-[180px]">

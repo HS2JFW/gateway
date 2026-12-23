@@ -290,10 +290,10 @@ export function GatewayExplorer({
     : "/login";
 
   const selectClass =
-    "w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
+    "w-full h-11 sm:h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-base sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+    <div className="h-[100dvh] w-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
       {/* Clean Modern Top Bar */}
       <header className="h-14 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-3 z-30">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -403,13 +403,13 @@ export function GatewayExplorer({
         <div
           className={
             viewMode === "map"
-              ? "absolute top-3 left-3 right-14 z-20 pointer-events-none flex flex-col gap-2 max-w-3xl"
-              : "bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex flex-col gap-2.5 z-20"
+              ? "absolute top-2.5 left-2.5 right-2.5 sm:top-3 sm:left-3 sm:right-14 z-20 pointer-events-none flex flex-col gap-2 max-w-3xl"
+              : "bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex flex-col gap-2 z-20"
           }
         >
-          <div className="pointer-events-auto flex items-center gap-2 flex-wrap">
-            {/* Glassmorphic Search Input */}
-            <div className="relative flex-1 min-w-[200px] max-w-md">
+          <div className="pointer-events-auto flex items-center gap-2">
+            {/* Glassmorphic Search Input (full-width on mobile, 16px text prevents iOS zoom) */}
+            <div className="relative flex-1 min-w-0 sm:max-w-md">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -417,8 +417,8 @@ export function GatewayExplorer({
                 onChange={(e) =>
                   setFilters({ ...filters, search: e.target.value })
                 }
-                placeholder="ค้นหา Callsign, จังหวัด, ความถี่, Keeper..."
-                className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-md text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="ค้นหา Callsign, จังหวัด, ความถี่..."
+                className="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-md text-base sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               {filters.search && (
                 <button
@@ -427,19 +427,19 @@ export function GatewayExplorer({
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
                   aria-label="ล้างคำค้นหา"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
 
-            {/* Near Me Pill */}
+            {/* Desktop Near Me & Filter Trigger */}
             <button
               type="button"
               onClick={
                 userLocation ? () => setUserLocation(null) : handleLocateMe
               }
               disabled={isLocating}
-              className={`h-10 inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold border shadow-md backdrop-blur-md transition ${
+              className={`hidden sm:inline-flex h-10 items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold border shadow-md backdrop-blur-md transition shrink-0 ${
                 userLocation
                   ? "bg-sky-600 border-sky-600 text-white"
                   : "bg-white/95 dark:bg-slate-900/95 border-slate-200/90 dark:border-slate-700/90 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -457,19 +457,19 @@ export function GatewayExplorer({
               </span>
             </button>
 
-            {/* Advanced Filter Popover Trigger */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setShowFilterPopover((v) => !v)}
-                className={`h-10 inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold border shadow-md backdrop-blur-md transition ${
+                className={`h-10 inline-flex items-center gap-1.5 px-3 sm:px-3.5 rounded-xl text-xs font-semibold border shadow-md backdrop-blur-md transition ${
                   activeAdvancedFilterCount > 0 || showFilterPopover
                     ? "bg-blue-600 border-blue-600 text-white"
                     : "bg-white/95 dark:bg-slate-900/95 border-slate-200/90 dark:border-slate-700/90 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 }`}
+                aria-label="ตัวกรองละเอียด"
               >
                 <SlidersHorizontal className="w-4 h-4" />
-                <span>ตัวกรอง</span>
+                <span className="hidden sm:inline">ตัวกรอง</span>
                 {activeAdvancedFilterCount > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full bg-white/25 text-[10px] font-bold">
                     {activeAdvancedFilterCount}
@@ -477,134 +477,171 @@ export function GatewayExplorer({
                 )}
               </button>
 
+              {/* Desktop Popover / Mobile Bottom Sheet */}
               {showFilterPopover && (
-                <div className="absolute right-0 sm:left-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-4 space-y-3 z-40">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white">
-                      ตัวกรองละเอียด ({filteredStations.length}/{stations.length} สถานี)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowFilterPopover(false)}
-                      className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <select
-                      aria-label="ภูมิภาค"
-                      value={filters.region}
-                      onChange={(e) =>
-                        setFilters({
-                          ...filters,
-                          region: e.target.value,
-                          province: "",
-                        })
-                      }
-                      className={selectClass}
-                    >
-                      <option value="">ทุกภูมิภาค</option>
-                      {filterOptions.regions.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      aria-label="จังหวัด"
-                      value={filters.province}
-                      onChange={(e) =>
-                        setFilters({ ...filters, province: e.target.value })
-                      }
-                      className={selectClass}
-                    >
-                      <option value="">ทุกจังหวัด</option>
-                      {filterOptions.provinces.map((p) => (
-                        <option key={p} value={p}>
-                          {p}
-                        </option>
-                      ))}
-                    </select>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <select
-                        aria-label="ย่านความถี่"
-                        value={filters.band}
-                        onChange={(e) =>
-                          setFilters({ ...filters, band: e.target.value })
-                        }
-                        className={selectClass}
+                <>
+                  <div
+                    className="fixed inset-0 bg-slate-950/40 backdrop-blur-[1px] z-40 sm:hidden"
+                    onClick={() => setShowFilterPopover(false)}
+                  />
+                  <div className="fixed inset-x-0 bottom-0 sm:absolute sm:inset-auto sm:right-0 sm:left-0 sm:mt-2 w-full sm:w-80 rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-700 shadow-2xl p-5 sm:p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-4 space-y-3 z-50">
+                    <div className="sm:hidden flex justify-center -mt-2 mb-1">
+                      <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm sm:text-xs font-bold text-slate-900 dark:text-white">
+                        ตัวกรองละเอียด ({filteredStations.length}/{stations.length} สถานี)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowFilterPopover(false)}
+                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
                       >
-                        <option value="">ทุกย่าน</option>
-                        {filterOptions.bands.map((b) => (
-                          <option key={b} value={b}>
-                            {b}
-                          </option>
-                        ))}
-                      </select>
-
-                      <select
-                        aria-label="สถานะ"
-                        value={filters.status}
-                        onChange={(e) =>
-                          setFilters({ ...filters, status: e.target.value })
-                        }
-                        className={selectClass}
-                      >
-                        <option value="">ทุกสถานะ</option>
-                        {filterOptions.statuses.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
 
-                    {issueCount > 0 && (
-                      <label className="flex items-center gap-2 text-xs pt-1 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={filters.onlyIssues}
-                          onChange={(e) =>
-                            setFilters({
-                              ...filters,
-                              onlyIssues: e.target.checked,
-                            })
-                          }
-                        />
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-                        <span>เฉพาะแถวที่มีจุดสังเกตพิกัด ({issueCount})</span>
-                      </label>
-                    )}
-                  </div>
+                    <div className="space-y-2.5">
+                      <select
+                        aria-label="ภูมิภาค"
+                        value={filters.region}
+                        onChange={(e) =>
+                          setFilters({
+                            ...filters,
+                            region: e.target.value,
+                            province: "",
+                          })
+                        }
+                        className={selectClass}
+                      >
+                        <option value="">ทุกภูมิภาค</option>
+                        {filterOptions.regions.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
 
-                  {hasAnyFilter && (
-                    <button
-                      type="button"
-                      onClick={resetFilters}
-                      className="w-full h-9 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>ล้างตัวกรองทั้งหมด</span>
-                    </button>
-                  )}
-                </div>
+                      <select
+                        aria-label="จังหวัด"
+                        value={filters.province}
+                        onChange={(e) =>
+                          setFilters({ ...filters, province: e.target.value })
+                        }
+                        className={selectClass}
+                      >
+                        <option value="">ทุกจังหวัด</option>
+                        {filterOptions.provinces.map((p) => (
+                          <option key={p} value={p}>
+                            {p}
+                          </option>
+                        ))}
+                      </select>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          aria-label="ย่านความถี่"
+                          value={filters.band}
+                          onChange={(e) =>
+                            setFilters({ ...filters, band: e.target.value })
+                          }
+                          className={selectClass}
+                        >
+                          <option value="">ทุกย่าน</option>
+                          {filterOptions.bands.map((b) => (
+                            <option key={b} value={b}>
+                              {b}
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          aria-label="สถานะ"
+                          value={filters.status}
+                          onChange={(e) =>
+                            setFilters({ ...filters, status: e.target.value })
+                          }
+                          className={selectClass}
+                        >
+                          <option value="">ทุกสถานะ</option>
+                          {filterOptions.statuses.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {issueCount > 0 && (
+                        <label className="flex items-center gap-2 text-xs pt-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={filters.onlyIssues}
+                            onChange={(e) =>
+                              setFilters({
+                                ...filters,
+                                onlyIssues: e.target.checked,
+                              })
+                            }
+                          />
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                          <span>เฉพาะแถวที่มีจุดสังเกตพิกัด ({issueCount})</span>
+                        </label>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      {hasAnyFilter && (
+                        <button
+                          type="button"
+                          onClick={resetFilters}
+                          className="flex-1 h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>ล้างตัวกรอง</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowFilterPopover(false)}
+                        className="sm:hidden flex-1 h-10 rounded-xl bg-blue-600 text-white text-xs font-semibold"
+                      >
+                        ดูผลลัพธ์ ({filteredStations.length})
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
             </div>
           </div>
 
-          {/* Quick Linked Network Chips */}
+          {/* Quick Horizontal Scrollable Chips (includes Near Me on mobile!) */}
           <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
             <button
               type="button"
+              onClick={
+                userLocation ? () => setUserLocation(null) : handleLocateMe
+              }
+              disabled={isLocating}
+              className={`sm:hidden h-8 inline-flex items-center gap-1 px-3 rounded-full text-xs font-semibold shrink-0 shadow-xs border transition ${
+                userLocation
+                  ? "bg-sky-600 text-white border-sky-600"
+                  : "bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
+              }`}
+            >
+              <LocateFixed
+                className={`w-3.5 h-3.5 ${isLocating ? "animate-spin" : ""}`}
+              />
+              <span>{userLocation ? "ใกล้ฉัน ✓" : "ใกล้ฉัน"}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setFilters({ ...filters, linkedNetwork: "" })}
-              className={`h-7 px-3 rounded-full text-xs font-semibold shrink-0 shadow-xs border transition ${
+              className={`h-8 sm:h-7 px-3 rounded-full text-xs font-semibold shrink-0 shadow-xs border transition ${
                 !filters.linkedNetwork
                   ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white"
-                  : "bg-white/92 dark:bg-slate-900/92 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-white"
+                  : "bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-white"
               }`}
             >
               ทั้งหมด ({filteredStations.length})
@@ -622,10 +659,10 @@ export function GatewayExplorer({
                       linkedNetwork: active ? "" : net,
                     })
                   }
-                  className={`h-7 inline-flex items-center gap-1.5 px-3 rounded-full text-xs font-medium shrink-0 shadow-xs border transition ${
+                  className={`h-8 sm:h-7 inline-flex items-center gap-1.5 px-3 rounded-full text-xs font-medium shrink-0 shadow-xs border transition ${
                     active
                       ? "bg-blue-600 text-white border-blue-600"
-                      : "bg-white/92 dark:bg-slate-900/92 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-white"
+                      : "bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-white"
                   }`}
                 >
                   <span
@@ -750,7 +787,7 @@ export function GatewayExplorer({
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="เมนูหลักมือถือ"
-        className="md:hidden shrink-0 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 z-30"
+        className="md:hidden shrink-0 min-h-16 pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 z-30"
       >
         {(
           [

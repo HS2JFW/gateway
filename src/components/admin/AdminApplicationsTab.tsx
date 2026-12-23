@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
   CheckCircle2,
   Download,
   FileCheck2,
@@ -61,6 +62,7 @@ export function AdminApplicationsTab({
   const [detailTab, setDetailTab] = useState<
     "action" | "details" | "rf" | "history"
   >("action");
+  const [mobileView, setMobileView] = useState<"list" | "detail">("list");
 
   // License upload form draft
   const [licNumber, setLicNumber] = useState("");
@@ -419,10 +421,14 @@ export function AdminApplicationsTab({
         )}
       </div>
 
-      {/* Master-Detail */}
+      {/* Master-Detail (True List -> Detail screen switch on mobile < lg) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* List */}
-        <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div
+          className={`${
+            mobileView === "detail" ? "hidden lg:block" : "block"
+          } lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden`}
+        >
           <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500">
             รายการคำขอ AR-01 ({filtered.length})
           </div>
@@ -436,8 +442,12 @@ export function AdminApplicationsTab({
                 <button
                   key={item.referenceCode}
                   type="button"
-                  onClick={() => setSelectedRef(item.referenceCode)}
-                  className={`w-full text-left px-4 py-3 transition ${
+                  onClick={() => {
+                    setSelectedRef(item.referenceCode);
+                    setMobileView("detail");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className={`w-full text-left px-4 py-3.5 transition ${
                     selectedRef === item.referenceCode
                       ? "bg-blue-50/80 dark:bg-blue-950/40"
                       : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
@@ -466,7 +476,21 @@ export function AdminApplicationsTab({
         </div>
 
         {/* Detail & Workflow Panels */}
-        <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5">
+        <div
+          className={`${
+            mobileView === "list" ? "hidden lg:block" : "block"
+          } lg:col-span-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5`}
+        >
+          {/* Mobile Back to List Button */}
+          <button
+            type="button"
+            onClick={() => setMobileView("list")}
+            className="lg:hidden mb-3 inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>กลับไปรายการคำขอทั้งหมด</span>
+          </button>
+
           {!selected ? (
             <div className="py-16 text-center text-xs text-slate-500">
               เลือกรายการคำขอทางซ้ายเพื่อตรวจสอบและดำเนินการ

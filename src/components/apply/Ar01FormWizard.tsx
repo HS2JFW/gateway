@@ -254,7 +254,7 @@ export function Ar01FormWizard({
   };
 
   const inputClass =
-    "w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
+    "w-full h-11 sm:h-10 px-3 rounded-xl sm:rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-base sm:text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
   const labelClass =
     "block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1";
 
@@ -316,7 +316,7 @@ export function Ar01FormWizard({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-12">
+    <div className="min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24 sm:pb-12">
       {/* Top Bar */}
       <header className="sticky top-0 z-20 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
@@ -383,8 +383,45 @@ export function Ar01FormWizard({
           )}
         </div>
 
-        {/* 5-Step Progress Stepper */}
-        <nav aria-label="ขั้นตอนการกรอก AR-01" className="grid grid-cols-5 gap-1.5">
+        {/* Mobile Progress Header (< sm) */}
+        <div className="sm:hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+                ขั้นตอนที่ {step} จาก {STEPS.length}
+              </div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                {STEPS[step - 1]?.title}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {STEPS.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setStep(s.id)}
+                  aria-label={s.title}
+                  className={`h-2.5 rounded-full transition-all ${
+                    step === s.id
+                      ? "w-6 bg-blue-600"
+                      : step > s.id
+                        ? "w-2.5 bg-emerald-500"
+                        : "w-2.5 bg-slate-200 dark:bg-slate-700"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div
+              className="h-full bg-blue-600 rounded-full transition-all duration-300"
+              style={{ width: `${(step / STEPS.length) * 100}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Desktop 5-Step Progress Stepper (sm+) */}
+        <nav aria-label="ขั้นตอนการกรอก AR-01" className="hidden sm:grid sm:grid-cols-5 gap-1.5">
           {STEPS.map((s) => (
             <button
               key={s.id}
@@ -1586,13 +1623,16 @@ export function Ar01FormWizard({
             </div>
           )}
 
-          {/* Footer Navigation */}
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+          {/* Footer Navigation (Sticky on mobile with safe-area) */}
+          <div className="fixed sm:static inset-x-0 bottom-0 z-30 bg-white/95 dark:bg-slate-900/95 sm:bg-transparent sm:dark:bg-transparent backdrop-blur-md sm:backdrop-blur-none border-t border-slate-200 dark:border-slate-800 sm:border-slate-100 sm:dark:border-slate-800 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-0 sm:pb-0 sm:pt-4 flex items-center justify-between gap-3">
             <button
               type="button"
               disabled={step === 1}
-              onClick={() => setStep((s) => Math.max(1, s - 1))}
-              className="h-10 inline-flex items-center gap-1.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+              onClick={() => {
+                setStep((s) => Math.max(1, s - 1));
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="h-11 sm:h-10 inline-flex items-center gap-1.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>ย้อนกลับ</span>
@@ -1601,8 +1641,11 @@ export function Ar01FormWizard({
             {step < 5 ? (
               <button
                 type="button"
-                onClick={() => setStep((s) => Math.min(5, s + 1))}
-                className="h-10 inline-flex items-center gap-1.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition"
+                onClick={() => {
+                  setStep((s) => Math.min(5, s + 1));
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="flex-1 sm:flex-none h-11 sm:h-10 inline-flex items-center justify-center gap-1.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition"
               >
                 <span>ถัดไป</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1612,13 +1655,13 @@ export function Ar01FormWizard({
                 type="button"
                 disabled={submitting}
                 onClick={handleSubmit}
-                className="h-10 inline-flex items-center gap-2 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold transition"
+                className="flex-1 sm:flex-none h-11 sm:h-10 inline-flex items-center justify-center gap-2 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-semibold transition"
               >
                 <Send className="w-4 h-4" />
                 <span>
                   {submitting
-                    ? "กำลังบันทึกและสร้าง PDF..."
-                    : "บันทึกข้อมูลและออกไฟล์ PDF (AR-01)"}
+                    ? "กำลังบันทึก..."
+                    : "บันทึก & ออกไฟล์ PDF"}
                 </span>
               </button>
             )}

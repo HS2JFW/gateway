@@ -9,6 +9,22 @@
     height: 100%;
     margin: 0;
     padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* On mobile, pinch-to-zoom is natural; keep top-right clear for full-width search bar */
+@media (max-width: 639px) {
+  .maplibregl-ctrl-top-right {
+    top: 104px !important;
   }
 }
 
