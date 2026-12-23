@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
-  Download,
   Info,
   Map as MapIcon,
   Moon,
@@ -12,7 +11,6 @@ import {
   Table2,
 } from "lucide-react";
 import type { PublicSiteConfig } from "@/data/config-store";
-import { stationsToCsv } from "@/domain/csv";
 import { haversineKm } from "@/domain/maidenhead";
 import type {
   GatewayDataset,
@@ -239,17 +237,6 @@ export function GatewayExplorer({
     );
   };
 
-  const handleExportCsv = () => {
-    const csv = stationsToCsv(filteredStations);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `gateway-stations-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   const handleSelectStation = (station: GatewayStation, openMap?: boolean) => {
     setSelectedStationId(station.id);
     if (openMap) {
@@ -305,18 +292,8 @@ export function GatewayExplorer({
           ))}
         </nav>
 
-        {/* Right Actions: Export CSV + Theme Toggle */}
+        {/* Right Actions: Theme Toggle */}
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-            title="ดาวน์โหลด CSV ตามตัวกรองปัจจุบัน"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Export CSV</span>
-          </button>
-
           <button
             type="button"
             onClick={toggleTheme}

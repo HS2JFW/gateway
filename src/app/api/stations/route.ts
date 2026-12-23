@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
+import { isAdminAuthenticated } from "@/data/admin-auth";
 import { getGatewayDataset } from "@/data/sheets-repository";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
-    const dataset = await getGatewayDataset();
+    const dataset = await getGatewayDataset({ includeHiddenColumns: true });
     return NextResponse.json(dataset, {
       headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        "Cache-Control": "no-store",
       },
     });
   } catch (error) {

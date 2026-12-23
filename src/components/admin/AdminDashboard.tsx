@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Columns3,
   Database,
+  Download,
   FileSpreadsheet,
   LogOut,
   Map as MapIcon,
@@ -24,6 +25,7 @@ import type {
 } from "@/data/config-store";
 import type { CoverageListItem } from "@/data/coverage-loader";
 import { getNetworkColor } from "@/domain/colors";
+import { stationsToCsv } from "@/domain/csv";
 import type { GatewayDataset } from "@/domain/types";
 
 type AdminTab = "sheets" | "quality" | "coverage" | "appearance" | "columns";
@@ -271,6 +273,21 @@ export function AdminDashboard({
     }
   };
 
+  const handleExportCsv = () => {
+    if (!dataset?.stations.length) {
+      showToast("error", "ไม่มีข้อมูลสถานีสำหรับ Export");
+      return;
+    }
+    const csv = stationsToCsv(dataset.stations);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `gateway-stations-admin-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleLogout = async () => {
     await fetch("/api/admin/logout", { method: "POST" });
     window.location.reload();
@@ -298,6 +315,17 @@ export function AdminDashboard({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={!dataset?.stations.length}
+            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition"
+            title="ดาวน์โหลดข้อมูลสถานีทั้งหมดเป็น CSV (เฉพาะผู้ดูแลระบบ)"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Export CSV</span>
+          </button>
+
           <button
             type="button"
             onClick={handleForceSync}
