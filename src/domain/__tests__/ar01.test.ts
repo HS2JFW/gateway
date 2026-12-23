@@ -11,8 +11,13 @@ import {
   verifyApplicationDownloadToken,
 } from "@/data/applications-repo";
 import { generateAr01Pdf } from "@/domain/ar01-pdf";
+import { AR01_FREQUENCY_OPTIONS } from "@/domain/ar01-frequencies";
 import { validateAr01Payload, type Ar01FormPayload } from "@/domain/ar01-types";
 import { latLngToMaidenhead } from "@/domain/maidenhead";
+import {
+  getAllThaiProvinces,
+  lookupThaiPostalCode,
+} from "@/data/thai-address";
 
 const SAMPLE_PAYLOAD: Ar01FormPayload = {
   locationConsent: "agree",
@@ -109,6 +114,16 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
 
   it("converts Bangkok coordinates to 6-character IARU Grid Locator OK03GS", () => {
     expect(latLngToMaidenhead(13.7563, 100.5018)).toBe("OK03GS");
+  });
+
+  it("provides all 77 Thai provinces, postal code lookup, and 16 V74-V89 channels", () => {
+    expect(getAllThaiProvinces()).toHaveLength(77);
+    const matches = lookupThaiPostalCode("20130");
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.some((m) => m.province === "ชลบุรี" && m.subdistrict === "แสนสุข")).toBe(true);
+    expect(AR01_FREQUENCY_OPTIONS).toHaveLength(16);
+    expect(AR01_FREQUENCY_OPTIONS[0].value).toBe("145.5500 MHz (V74 Digital)");
+    expect(AR01_FREQUENCY_OPTIONS[15].value).toBe("146.2750 MHz (V89 Analog)");
   });
 
   it("validates AR-01 payload and rejects missing required fields", () => {

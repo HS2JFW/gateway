@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getAllThaiProvinces } from "@/data/thai-address";
 import { Ar01FormWizard } from "@/components/apply/Ar01FormWizard";
 
 export const metadata: Metadata = {
@@ -8,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function ApplyPage() {
-  return <Ar01FormWizard />;
+  const provinces = getAllThaiProvinces();
+  return <Ar01FormWizard provinces={provinces} />;
 }

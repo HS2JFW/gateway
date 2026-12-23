@@ -14,6 +14,10 @@ import {
   Send,
 } from "lucide-react";
 import {
+  AR01_ANALOG_FREQUENCIES,
+  AR01_DIGITAL_FREQUENCIES,
+} from "@/domain/ar01-frequencies";
+import {
   APPLICATION_REASON_LABELS,
   STATION_TYPE_LABELS,
   type AntennaPatternOption,
@@ -25,6 +29,7 @@ import {
 } from "@/domain/ar01-types";
 import { latLngToMaidenhead } from "@/domain/maidenhead";
 import { LocationPickerMap } from "./LocationPickerMap";
+import { ThaiAddressFields } from "./ThaiAddressFields";
 
 const DRAFT_STORAGE_KEY = "gatewaymap-ar01-draft-v1";
 
@@ -118,7 +123,11 @@ const STEPS = [
   { id: 6, label: "ส่วนที่ 8", title: "ตรวจสอบ & ยืนยันส่ง" },
 ];
 
-export function Ar01FormWizard() {
+interface Ar01FormWizardProps {
+  provinces: string[];
+}
+
+export function Ar01FormWizard({ provinces }: Ar01FormWizardProps) {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<Ar01FormPayload>(createEmptyForm);
   const [honeypot, setHoneypot] = useState("");
@@ -425,92 +434,12 @@ export function Ar01FormWizard() {
                       className={`${inputClass} font-mono uppercase`}
                     />
                   </div>
-                  <div className="sm:col-span-2">
-                    <label className={labelClass}>ที่อยู่</label>
-                    <input
-                      type="text"
-                      value={form.applicantAddress.addressLine}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          applicantAddress: {
-                            ...form.applicantAddress,
-                            addressLine: e.target.value,
-                          },
-                        })
-                      }
-                      placeholder="บ้านเลขที่ หมู่ ซอย ถนน"
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>ตำบล / แขวง</label>
-                    <input
-                      type="text"
-                      value={form.applicantAddress.subdistrict}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          applicantAddress: {
-                            ...form.applicantAddress,
-                            subdistrict: e.target.value,
-                          },
-                        })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>อำเภอ / เขต</label>
-                    <input
-                      type="text"
-                      value={form.applicantAddress.district}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          applicantAddress: {
-                            ...form.applicantAddress,
-                            district: e.target.value,
-                          },
-                        })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>จังหวัด</label>
-                    <input
-                      type="text"
-                      value={form.applicantAddress.province}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          applicantAddress: {
-                            ...form.applicantAddress,
-                            province: e.target.value,
-                          },
-                        })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass}>รหัสไปรษณีย์</label>
-                    <input
-                      type="text"
-                      value={form.applicantAddress.postalCode}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          applicantAddress: {
-                            ...form.applicantAddress,
-                            postalCode: e.target.value,
-                          },
-                        })
-                      }
-                      className={`${inputClass} font-mono`}
-                    />
-                  </div>
+                  <ThaiAddressFields
+                    value={form.applicantAddress}
+                    onChange={(nextAddr) =>
+                      setForm({ ...form, applicantAddress: nextAddr })
+                    }
+                  />
                   <div>
                     <label className={labelClass}>โทรศัพท์เคลื่อนที่ *</label>
                     <input
@@ -558,15 +487,20 @@ export function Ar01FormWizard() {
 
               <div>
                 <label className={labelClass}>จังหวัดที่ตั้งของสถานี *</label>
-                <input
-                  type="text"
+                <select
                   value={form.stationProvince}
                   onChange={(e) =>
                     setForm({ ...form, stationProvince: e.target.value })
                   }
-                  placeholder="เช่น เชียงราย, กรุงเทพมหานคร, ชลบุรี"
                   className={inputClass}
-                />
+                >
+                  <option value="">-- เลือกจังหวัดที่ตั้งของสถานี --</option>
+                  {provinces.map((prov) => (
+                    <option key={prov} value={prov}>
+                      {prov}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -653,28 +587,75 @@ export function Ar01FormWizard() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className={labelClass}>ความถี่ที่คาดว่าจะใช้งาน (ความถี่ที่ ๑)</label>
-                  <input
-                    type="text"
+                  <label className={labelClass}>
+                    ความถี่ที่คาดว่าจะใช้งาน (ความถี่ที่ ๑)
+                  </label>
+                  <select
                     value={form.expectedFrequency1}
-                    onChange={(e) =>
-                      setForm({ ...form, expectedFrequency1: e.target.value })
-                    }
-                    placeholder="เช่น 145.7500 MHz"
+                    onChange={(e) => {
+                      const next1 = e.target.value;
+                      setForm({
+                        ...form,
+                        expectedFrequency1: next1,
+                        ...(form.expectedFrequency2 === next1
+                          ? { expectedFrequency2: "" }
+                          : {}),
+                      });
+                    }}
                     className={`${inputClass} font-mono`}
-                  />
+                  >
+                    <option value="">-- เลือกความถี่ที่ ๑ --</option>
+                    <optgroup label="Digital (V74–V78, V84–V86)">
+                      {AR01_DIGITAL_FREQUENCIES.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.value}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Analog (V79–V83, V87–V89)">
+                      {AR01_ANALOG_FREQUENCIES.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.value}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
                 </div>
                 <div>
-                  <label className={labelClass}>ความถี่ที่คาดว่าจะใช้งาน (ความถี่ที่ ๒)</label>
-                  <input
-                    type="text"
+                  <label className={labelClass}>
+                    ความถี่ที่คาดว่าจะใช้งาน (ความถี่ที่ ๒)
+                  </label>
+                  <select
                     value={form.expectedFrequency2}
                     onChange={(e) =>
                       setForm({ ...form, expectedFrequency2: e.target.value })
                     }
-                    placeholder="เช่น 145.7625 MHz (ถ้ามี)"
                     className={`${inputClass} font-mono`}
-                  />
+                  >
+                    <option value="">ไม่ระบุ</option>
+                    <optgroup label="Digital (V74–V78, V84–V86)">
+                      {AR01_DIGITAL_FREQUENCIES.map((opt) => (
+                        <option
+                          key={opt.value}
+                          value={opt.value}
+                          disabled={opt.value === form.expectedFrequency1}
+                        >
+                          {opt.value}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Analog (V79–V83, V87–V89)">
+                      {AR01_ANALOG_FREQUENCIES.map((opt) => (
+                        <option
+                          key={opt.value}
+                          value={opt.value}
+                          disabled={opt.value === form.expectedFrequency1}
+                        >
+                          {opt.value}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
                 </div>
               </div>
             </div>
@@ -787,92 +768,14 @@ export function Ar01FormWizard() {
                 </label>
 
                 {!form.sameAddressAsApplicant && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                    <div className="sm:col-span-2">
-                      <label className={labelClass}>ที่อยู่สถานที่ตั้งสถานี</label>
-                      <input
-                        type="text"
-                        value={form.stationAddress.addressLine}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            stationAddress: {
-                              ...form.stationAddress,
-                              addressLine: e.target.value,
-                            },
-                          })
-                        }
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelClass}>ตำบล / แขวง</label>
-                      <input
-                        type="text"
-                        value={form.stationAddress.subdistrict}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            stationAddress: {
-                              ...form.stationAddress,
-                              subdistrict: e.target.value,
-                            },
-                          })
-                        }
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelClass}>อำเภอ / เขต</label>
-                      <input
-                        type="text"
-                        value={form.stationAddress.district}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            stationAddress: {
-                              ...form.stationAddress,
-                              district: e.target.value,
-                            },
-                          })
-                        }
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelClass}>จังหวัด</label>
-                      <input
-                        type="text"
-                        value={form.stationAddress.province}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            stationAddress: {
-                              ...form.stationAddress,
-                              province: e.target.value,
-                            },
-                          })
-                        }
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelClass}>รหัสไปรษณีย์</label>
-                      <input
-                        type="text"
-                        value={form.stationAddress.postalCode}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            stationAddress: {
-                              ...form.stationAddress,
-                              postalCode: e.target.value,
-                            },
-                          })
-                        }
-                        className={`${inputClass} font-mono`}
-                      />
-                    </div>
+                  <div className="pt-2">
+                    <ThaiAddressFields
+                      value={form.stationAddress}
+                      onChange={(nextAddr) =>
+                        setForm({ ...form, stationAddress: nextAddr })
+                      }
+                      addressLabel="ที่อยู่สถานที่ตั้งสถานี (บ้านเลขที่ หมู่ ซอย ถนน)"
+                    />
                   </div>
                 )}
               </div>
