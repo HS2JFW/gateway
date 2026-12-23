@@ -4,6 +4,7 @@ import { ArrowLeft, Download, FileCheck2, FileText, Plus } from "lucide-react";
 import { listApplicationsForUser } from "@/data/applications-repo";
 import { getCurrentSessionUser } from "@/data/session";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { ApprovalProgressBar } from "@/components/workflow/ApprovalProgressBar";
 import {
   APPLICATION_STATUS_LABELS,
   STATION_TYPE_LABELS,
@@ -112,7 +113,7 @@ export default async function MyApplicationsPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <a
                       href={`/api/applications/${encodeURIComponent(app.referenceCode)}/pdf`}
-                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+                      className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>PDF AR-01</span>
@@ -120,13 +121,18 @@ export default async function MyApplicationsPage() {
                     {app.license?.fileName && (
                       <a
                         href={`/api/licenses/${encodeURIComponent(app.referenceCode)}`}
-                        className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium"
+                        className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs"
                       >
                         <FileCheck2 className="w-3.5 h-3.5" />
                         <span>ดาวน์โหลดใบอนุญาต</span>
                       </a>
                     )}
                   </div>
+                </div>
+
+                {/* Visual 5-Step Progress Tracker */}
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 p-3.5">
+                  <ApprovalProgressBar status={app.status} />
                 </div>
 
                 {app.license && (

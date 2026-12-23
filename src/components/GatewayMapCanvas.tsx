@@ -461,21 +461,11 @@ export function GatewayMapCanvas({
     <div className="relative w-full h-full">
       <div ref={containerRef} className="w-full h-full" />
 
-      {/* Basemap switcher & Reset view controls */}
-      <div className="absolute top-3 left-3 z-10 flex flex-col gap-2">
+      {/* Basemap switcher & Reset view controls (positioned bottom-right / above legend so floating search bar stays unobstructed) */}
+      <div className="absolute bottom-20 md:bottom-6 right-3 z-10 flex flex-col items-end gap-2">
         <div className="relative">
-          <button
-            type="button"
-            onClick={() => setShowBasemapMenu((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg shadow-md bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-            title="เปลี่ยนแผนที่ฐาน"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>แผนที่ฐาน</span>
-          </button>
-
           {showBasemapMenu && (
-            <div className="mt-1.5 p-1.5 rounded-lg shadow-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-700 flex flex-col gap-0.5 min-w-[175px]">
+            <div className="mb-1.5 p-1.5 rounded-xl shadow-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 flex flex-col gap-0.5 min-w-[180px]">
               {(
                 [
                   ["auto", "อัตโนมัติ (ตามธีม)"],
@@ -493,7 +483,7 @@ export function GatewayMapCanvas({
                     setBasemap(id);
                     setShowBasemapMenu(false);
                   }}
-                  className={`text-left px-2.5 py-1.5 text-xs rounded-md transition ${
+                  className={`text-left px-2.5 py-1.5 text-xs rounded-lg transition ${
                     basemap === id
                       ? "bg-blue-600 text-white font-medium"
                       : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -504,17 +494,29 @@ export function GatewayMapCanvas({
               ))}
             </div>
           )}
-        </div>
 
-        <button
-          type="button"
-          onClick={handleResetView}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg shadow-md bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition w-fit"
-          title="ดูภาพรวมทั้งประเทศ"
-        >
-          <Maximize2 className="w-3.5 h-3.5" />
-          <span>ทั้งประเทศ</span>
-        </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleResetView}
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl shadow-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+              title="ดูภาพรวมทั้งประเทศ"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">ทั้งประเทศ</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowBasemapMenu((v) => !v)}
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl shadow-md bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+              title="เปลี่ยนแผนที่ฐาน"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>แผนที่ฐาน</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Linked Network Color Legend */}

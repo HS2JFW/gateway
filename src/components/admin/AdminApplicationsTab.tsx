@@ -15,6 +15,7 @@ import {
 import type { SessionUser } from "@/data/session";
 import { FrequencyCoordinationCard } from "@/components/rf/FrequencyCoordinationCard";
 import { PropagationPreviewCard } from "@/components/rf/PropagationPreviewCard";
+import { ApprovalProgressBar } from "@/components/workflow/ApprovalProgressBar";
 import {
   APPLICATION_REASON_LABELS,
   APPLICATION_STATUS_LABELS,
@@ -57,6 +58,9 @@ export function AdminApplicationsTab({
   );
   const [events, setEvents] = useState<ApplicationEvent[]>([]);
   const [busy, setBusy] = useState(false);
+  const [detailTab, setDetailTab] = useState<
+    "action" | "details" | "rf" | "history"
+  >("action");
 
   // License upload form draft
   const [licNumber, setLicNumber] = useState("");
@@ -329,8 +333,50 @@ export function AdminApplicationsTab({
   const inputClass =
     "w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
+  const statusCounts = useMemo(() => {
+    let submitted = 0;
+    let assocApproved = 0;
+    let issued = 0;
+    let rejected = 0;
+    for (const i of items) {
+      if (i.status === "submitted") submitted++;
+      else if (i.status === "association_approved") assocApproved++;
+      else if (i.status === "license_issued") issued++;
+      else rejected++;
+    }
+    return { submitted, assocApproved, issued, rejected };
+  }, [items]);
+
   return (
     <section className="space-y-4">
+      {/* Clickable KPI Status Filter Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {(
+          [
+            ["submitted", "รอสมาคมฯ ตรวจสอบ", statusCounts.submitted, "text-amber-600"],
+            ["association_approved", "รอ กสทช. ออกใบอนุญาต", statusCounts.assocApproved, "text-blue-600"],
+            ["license_issued", "ออกใบอนุญาตแล้ว", statusCounts.issued, "text-emerald-600"],
+            ["", "ทั้งหมด", items.length, "text-slate-900 dark:text-white"],
+          ] as const
+        ).map(([filterVal, label, count, colorClass]) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === filterVal ? "" : filterVal)}
+            className={`rounded-2xl bg-white dark:bg-slate-900 border p-3.5 text-left transition ${
+              statusFilter === filterVal && filterVal !== ""
+                ? "border-blue-500 ring-2 ring-blue-100 dark:ring-blue-950"
+                : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+            }`}
+          >
+            <div className="text-[11px] font-medium text-slate-500">{label}</div>
+            <div className={`mt-1 font-mono text-2xl font-bold ${colorClass}`}>
+              {count}
+            </div>
+          </button>
+        ))}
+      </div>
+
       {/* Toolbar */}
       <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap flex-1 min-w-[220px]">
@@ -476,56 +522,102 @@ export function AdminApplicationsTab({
                 </div>
               </div>
 
-              {/* Submitted Summary */}
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                <div>
-                  <span className="text-slate-500">ผู้ขอรับอนุญาต: </span>
-                  <strong>{selected.payload.applicantName}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">อีเมล / โทร: </span>
-                  <strong>{selected.payload.email || "-"}</strong> ·{" "}
-                  <span className="font-mono">{selected.payload.mobilePhone}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">ประเภทสถานี: </span>
-                  <strong>{STATION_TYPE_LABELS[selected.payload.stationType]}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">เหตุผล: </span>
-                  <strong>{APPLICATION_REASON_LABELS[selected.payload.reason]}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">จังหวัด / ความถี่ที่ขอ: </span>
-                  <strong>
-                    {selected.payload.stationProvince} ·{" "}
-                    {selected.payload.expectedFrequency1 || "-"}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">พิกัด / Grid: </span>
-                  <strong className="font-mono">
-                    {selected.payload.latitude}, {selected.payload.longitude} (
-                    {selected.payload.gridLocator || "-"})
-                  </strong>
-                </div>
+              {/* Visual 5-Step Progress Tracker */}
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 p-3.5">
+                <ApprovalProgressBar status={selected.status} compact />
               </div>
 
-              {/* Frequency Coordination Check for Reviewers */}
-              <FrequencyCoordinationCard
-                latitude={selected.payload.latitude}
-                longitude={selected.payload.longitude}
-                stationType={selected.payload.stationType}
-                selectedFreq1={selected.payload.expectedFrequency1}
-                selectedFreq2={selected.payload.expectedFrequency2}
-                excludeReferenceCode={selected.referenceCode}
-              />
+              {/* Detail Sub-Tabs */}
+              <div className="flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
+                {(
+                  [
+                    ["action", "ดำเนินการอนุมัติ"],
+                    ["rf", "ตรวจคลื่น & ความถี่"],
+                    ["details", "ข้อมูลแบบ AR-01"],
+                    ["history", `ประวัติ (${events.length})`],
+                  ] as const
+                ).map(([tId, tLabel]) => (
+                  <button
+                    key={tId}
+                    type="button"
+                    onClick={() => setDetailTab(tId)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                      detailTab === tId
+                        ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900"
+                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {tLabel}
+                  </button>
+                ))}
+              </div>
 
-              {/* RF Propagation Estimate for Reviewers */}
-              <PropagationPreviewCard payload={selected.payload} compact />
+              {/* SUB-TAB: Details */}
+              {detailTab === "details" && (
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className="text-slate-500">ผู้ขอรับอนุญาต: </span>
+                    <strong>{selected.payload.applicantName}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">อีเมล / โทร: </span>
+                    <strong>{selected.payload.email || "-"}</strong> ·{" "}
+                    <span className="font-mono">{selected.payload.mobilePhone}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ประเภทสถานี: </span>
+                    <strong>{STATION_TYPE_LABELS[selected.payload.stationType]}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">เหตุผล: </span>
+                    <strong>{APPLICATION_REASON_LABELS[selected.payload.reason]}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">จังหวัด / ความถี่ที่ขอ: </span>
+                    <strong>
+                      {selected.payload.stationProvince} ·{" "}
+                      {selected.payload.expectedFrequency1 || "-"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">พิกัด / Grid: </span>
+                    <strong className="font-mono">
+                      {selected.payload.latitude}, {selected.payload.longitude} (
+                      {selected.payload.gridLocator || "-"})
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">เครื่องส่ง / กำลังส่ง: </span>
+                    <strong>
+                      {selected.payload.txBrand} {selected.payload.txModel} ({selected.payload.txPowerWatts || "-"} W)
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ผู้ประสานงานปิดสถานี #1: </span>
+                    <strong>
+                      {selected.payload.coordinator1.fullName} ({selected.payload.coordinator1.mobilePhone})
+                    </strong>
+                  </div>
+                </div>
+              )}
 
-              {/* STEP 2: Provincial Control Association Review (Sections 9–10) */}
-              {canDoAssociation && (
+              {/* SUB-TAB: RF Coordination & Propagation */}
+              {detailTab === "rf" && (
+                <div className="space-y-4">
+                  <FrequencyCoordinationCard
+                    latitude={selected.payload.latitude}
+                    longitude={selected.payload.longitude}
+                    stationType={selected.payload.stationType}
+                    selectedFreq1={selected.payload.expectedFrequency1}
+                    selectedFreq2={selected.payload.expectedFrequency2}
+                    excludeReferenceCode={selected.referenceCode}
+                  />
+                  <PropagationPreviewCard payload={selected.payload} compact />
+                </div>
+              )}
+
+              {/* SUB-TAB: Approval Actions */}
+              {detailTab === "action" && canDoAssociation && (
                 <div className="rounded-xl border border-blue-200 dark:border-blue-900/70 bg-blue-50/30 dark:bg-blue-950/20 p-4 space-y-3">
                   <div className="text-xs font-bold text-blue-900 dark:text-blue-200">
                     ขั้นตอนที่ ๒: สมาคมวิทยุสมัครเล่นศูนย์ควบคุมข่ายประจำจังหวัด (ส่วนที่ ๙–๑๐)
@@ -723,7 +815,7 @@ export function AdminApplicationsTab({
               )}
 
               {/* STEP 4–5: NBTC Officer License Issuance & Distribution */}
-              {canDoNbtc && (
+              {detailTab === "action" && canDoNbtc && (
                 <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/30 dark:bg-emerald-950/20 p-4 space-y-3">
                   <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
                     ขั้นตอนที่ ๔–๕: เจ้าหน้าที่ กสทช. — แนบใบอนุญาต, อัปเดตข้อมูล และส่งสำเนาทางอีเมล
@@ -861,29 +953,35 @@ export function AdminApplicationsTab({
                 </div>
               )}
 
-              {/* Audit Trail */}
-              {events.length > 0 && (
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              {/* SUB-TAB: Audit Trail */}
+              {detailTab === "history" && (
+                <div className="space-y-2">
                   <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
                     ประวัติการดำเนินการ (Audit Trail)
                   </div>
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                    {events.map((ev) => (
-                      <div
-                        key={ev.id}
-                        className="text-[11px] flex items-start justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/50"
-                      >
-                        <div>
-                          <span className="font-semibold">{ev.actorName}</span>{" "}
-                          <span className="text-slate-400">({ev.actorRole})</span>:{" "}
-                          <span>{ev.detail || ev.action}</span>
+                  {events.length === 0 ? (
+                    <div className="text-xs text-slate-400 py-6 text-center">
+                      ยังไม่มีประวัติการดำเนินการ
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                      {events.map((ev) => (
+                        <div
+                          key={ev.id}
+                          className="text-xs flex items-start justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/50"
+                        >
+                          <div>
+                            <span className="font-semibold">{ev.actorName}</span>{" "}
+                            <span className="text-slate-400">({ev.actorRole})</span>:{" "}
+                            <span>{ev.detail || ev.action}</span>
+                          </div>
+                          <span className="font-mono text-[11px] text-slate-400 shrink-0">
+                            {new Date(ev.createdAt).toLocaleString("th-TH")}
+                          </span>
                         </div>
-                        <span className="font-mono text-slate-400 shrink-0">
-                          {new Date(ev.createdAt).toLocaleString("th-TH")}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

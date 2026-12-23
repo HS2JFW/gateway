@@ -119,12 +119,11 @@ function createEmptyForm(): Ar01FormPayload {
 }
 
 const STEPS = [
-  { id: 1, label: "ส่วนที่ 1-2", title: "ความยินยอม & ผู้ขออนุญาต" },
-  { id: 2, label: "ส่วนที่ 3", title: "ข้อมูลการให้บริการ" },
-  { id: 3, label: "ส่วนที่ 4", title: "ตำแหน่งที่ตั้งสถานี" },
-  { id: 4, label: "ส่วนที่ 5", title: "ข้อมูลอุปกรณ์ & สายอากาศ" },
-  { id: 5, label: "ส่วนที่ 6-7", title: "Closedown & DTMF" },
-  { id: 6, label: "ส่วนที่ 8", title: "ตรวจสอบ & ยืนยันส่ง" },
+  { id: 1, label: "ขั้นที่ 1", title: "ผู้ขอ & ความยินยอม" },
+  { id: 2, label: "ขั้นที่ 2", title: "พิกัด & เลือกความถี่" },
+  { id: 3, label: "ขั้นที่ 3", title: "อุปกรณ์ & แผนที่ RF" },
+  { id: 4, label: "ขั้นที่ 4", title: "Closedown & DTMF" },
+  { id: 5, label: "ขั้นที่ 5", title: "ตรวจสอบ & ยื่นคำขอ" },
 ];
 
 interface Ar01FormWizardProps {
@@ -384,8 +383,8 @@ export function Ar01FormWizard({
           )}
         </div>
 
-        {/* Stepper */}
-        <nav aria-label="ขั้นตอนการกรอก AR-01" className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+        {/* 5-Step Progress Stepper */}
+        <nav aria-label="ขั้นตอนการกรอก AR-01" className="grid grid-cols-5 gap-1.5">
           {STEPS.map((s) => (
             <button
               key={s.id}
@@ -545,352 +544,338 @@ export function Ar01FormWizard({
             </div>
           )}
 
-          {/* STEP 2: Section 3 */}
+          {/* STEP 2: Location Pin (Section 4) + Service & Frequency Coordination (Section 3) */}
           {step === 2 && (
-            <div className="space-y-5">
-              <h2 className="text-base font-bold">ส่วนที่ ๓ ข้อมูลการให้บริการ</h2>
-
-              <div>
-                <label className={labelClass}>จังหวัดที่ตั้งของสถานี *</label>
-                <select
-                  value={form.stationProvince}
-                  onChange={(e) =>
-                    setForm({ ...form, stationProvince: e.target.value })
-                  }
-                  className={inputClass}
-                >
-                  <option value="">-- เลือกจังหวัดที่ตั้งของสถานี --</option>
-                  {provinces.map((prov) => (
-                    <option key={prov} value={prov}>
-                      {prov}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className={labelClass}>ประเภทของสถานี *</label>
-                <div className="grid grid-cols-1 gap-2 mt-1">
-                  {(
-                    Object.entries(STATION_TYPE_LABELS) as [
-                      StationTypeOption,
-                      string,
-                    ][]
-                  ).map(([val, label]) => (
-                    <label
-                      key={val}
-                      className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer text-sm transition ${
-                        form.stationType === val
-                          ? "bg-blue-50 dark:bg-blue-950/40 border-blue-400 dark:border-blue-700 font-medium"
-                          : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="stationType"
-                        checked={form.stationType === val}
-                        onChange={() => setForm({ ...form, stationType: val })}
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className={labelClass}>เหตุผลที่ขอรับอนุญาต *</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
-                  {(
-                    Object.entries(APPLICATION_REASON_LABELS) as [
-                      ApplicationReasonOption,
-                      string,
-                    ][]
-                  ).map(([val, label]) => (
-                    <label
-                      key={val}
-                      className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer text-sm ${
-                        form.reason === val
-                          ? "bg-blue-50 dark:bg-blue-950/40 border-blue-400 dark:border-blue-700 font-medium"
-                          : "border-slate-200 dark:border-slate-800"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="reason"
-                        checked={form.reason === val}
-                        onChange={() => setForm({ ...form, reason: val })}
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className={labelClass}>ย่านความถี่ที่ขอรับอนุญาต *</label>
-                <div className="flex flex-wrap gap-3 mt-1">
-                  {(
-                    [
-                      ["10m_28mhz", "๑๐ เมตร (28 MHz)"],
-                      ["2m_144mhz", "๒ เมตร (144 MHz)"],
-                    ] as [FrequencyBandOption, string][]
-                  ).map(([val, label]) => (
-                    <label
-                      key={val}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer text-sm"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={form.frequencyBands.includes(val)}
-                        onChange={() => toggleBand(val)}
-                      />
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className={labelClass}>
-                    ความถี่ที่คาดว่าจะใช้งาน (ความถี่ที่ ๑)
-                  </label>
-                  <select
-                    value={form.expectedFrequency1}
-                    onChange={(e) => {
-                      const next1 = e.target.value;
-                      setForm({
-                        ...form,
-                        expectedFrequency1: next1,
-                        ...(form.expectedFrequency2 === next1
-                          ? { expectedFrequency2: "" }
-                          : {}),
-                      });
-                    }}
-                    className={`${inputClass} font-mono`}
+            <div className="space-y-6">
+              {/* Location Pin FIRST so Frequency Coordination works immediately! */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <h2 className="text-base font-bold">
+                      ๑. ปักหมุดตำแหน่งที่ตั้งสถานี (ส่วนที่ ๔)
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      ปักหมุดก่อนเพื่อให้ระบบแนะนำช่องความถี่ที่ไม่รบกวนสถานีเดิมด้านล่าง
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleUseGps}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                   >
-                    <option value="">-- เลือกความถี่ที่ ๑ --</option>
-                    <optgroup label="Digital (V74–V78, V84–V86)">
-                      {AR01_DIGITAL_FREQUENCIES.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.value}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Analog (V79–V83, V87–V89)">
-                      {AR01_ANALOG_FREQUENCIES.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.value}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
+                    <LocateFixed className="w-3.5 h-3.5 text-blue-600" />
+                    <span>ใช้พิกัด GPS ปัจจุบัน</span>
+                  </button>
                 </div>
-                <div>
-                  <label className={labelClass}>
-                    ความถี่ที่คาดว่าจะใช้งาน (ความถี่ที่ ๒)
-                  </label>
-                  <select
-                    value={form.expectedFrequency2}
-                    onChange={(e) =>
-                      setForm({ ...form, expectedFrequency2: e.target.value })
-                    }
-                    className={`${inputClass} font-mono`}
-                  >
-                    <option value="">ไม่ระบุ</option>
-                    <optgroup label="Digital (V74–V78, V84–V86)">
-                      {AR01_DIGITAL_FREQUENCIES.map((opt) => (
-                        <option
-                          key={opt.value}
-                          value={opt.value}
-                          disabled={opt.value === form.expectedFrequency1}
-                        >
-                          {opt.value}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Analog (V79–V83, V87–V89)">
-                      {AR01_ANALOG_FREQUENCIES.map((opt) => (
-                        <option
-                          key={opt.value}
-                          value={opt.value}
-                          disabled={opt.value === form.expectedFrequency1}
-                        >
-                          {opt.value}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                </div>
-              </div>
 
-              {/* Frequency Coordination helper (when coords are set) */}
-              <FrequencyCoordinationCard
-                latitude={form.latitude}
-                longitude={form.longitude}
-                stationType={form.stationType}
-                selectedFreq1={form.expectedFrequency1}
-                selectedFreq2={form.expectedFrequency2}
-                onSelectFreq1={(val) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    expectedFrequency1: val,
-                    ...(prev.expectedFrequency2 === val
-                      ? { expectedFrequency2: "" }
-                      : {}),
-                  }))
-                }
-                onSelectFreq2={(val) =>
-                  setForm((prev) => ({ ...prev, expectedFrequency2: val }))
-                }
-              />
-            </div>
-          )}
+                <LocationPickerMap
+                  latitude={validLat}
+                  longitude={validLng}
+                  onPick={handlePickCoords}
+                />
 
-          {/* STEP 3: Section 4 */}
-          {step === 3 && (
-            <div className="space-y-5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <h2 className="text-base font-bold">ส่วนที่ ๔ ตำแหน่งที่ตั้งสถานี</h2>
-                <button
-                  type="button"
-                  onClick={handleUseGps}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-                >
-                  <LocateFixed className="w-3.5 h-3.5 text-blue-600" />
-                  <span>ใช้พิกัด GPS ปัจจุบัน</span>
-                </button>
-              </div>
-
-              <LocationPickerMap
-                latitude={validLat}
-                longitude={validLng}
-                onPick={handlePickCoords}
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className={labelClass}>Latitude (WGS84 Decimal) *</label>
-                  <input
-                    type="text"
-                    value={form.latitude}
-                    onChange={(e) => {
-                      const latStr = e.target.value;
-                      const nLat = Number(latStr);
-                      const nLng = Number(form.longitude);
-                      const grid =
-                        latStr.trim() &&
-                        form.longitude.trim() &&
-                        Number.isFinite(nLat) &&
-                        Number.isFinite(nLng)
-                          ? latLngToMaidenhead(nLat, nLng)
-                          : null;
-                      setForm({
-                        ...form,
-                        latitude: latStr,
-                        ...(grid ? { gridLocator: grid } : {}),
-                      });
-                    }}
-                    placeholder="13.756300"
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>Longitude (WGS84 Decimal) *</label>
-                  <input
-                    type="text"
-                    value={form.longitude}
-                    onChange={(e) => {
-                      const lngStr = e.target.value;
-                      const nLat = Number(form.latitude);
-                      const nLng = Number(lngStr);
-                      const grid =
-                        form.latitude.trim() &&
-                        lngStr.trim() &&
-                        Number.isFinite(nLat) &&
-                        Number.isFinite(nLng)
-                          ? latLngToMaidenhead(nLat, nLng)
-                          : null;
-                      setForm({
-                        ...form,
-                        longitude: lngStr,
-                        ...(grid ? { gridLocator: grid } : {}),
-                      });
-                    }}
-                    placeholder="100.501800"
-                    className={`${inputClass} font-mono`}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass}>IARU Grid Locator (6 หลัก)</label>
-                  <input
-                    type="text"
-                    value={form.gridLocator}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        gridLocator: e.target.value.toUpperCase(),
-                      })
-                    }
-                    placeholder="OK03GS"
-                    className={`${inputClass} font-mono uppercase`}
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={form.sameAddressAsApplicant}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        sameAddressAsApplicant: e.target.checked,
-                      })
-                    }
-                  />
-                  <span>สถานที่ตั้งสถานีเป็นที่เดียวกับที่อยู่ของผู้ขอรับอนุญาต</span>
-                </label>
-
-                {!form.sameAddressAsApplicant && (
-                  <div className="pt-2">
-                    <ThaiAddressFields
-                      value={form.stationAddress}
-                      onChange={(nextAddr) =>
-                        setForm({ ...form, stationAddress: nextAddr })
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className={labelClass}>จังหวัดที่ตั้งสถานี *</label>
+                    <select
+                      value={form.stationProvince}
+                      onChange={(e) =>
+                        setForm({ ...form, stationProvince: e.target.value })
                       }
-                      addressLabel="ที่อยู่สถานที่ตั้งสถานี (บ้านเลขที่ หมู่ ซอย ถนน)"
+                      className={inputClass}
+                    >
+                      <option value="">-- เลือกจังหวัด --</option>
+                      {provinces.map((prov) => (
+                        <option key={prov} value={prov}>
+                          {prov}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Latitude (WGS84) *</label>
+                    <input
+                      type="text"
+                      value={form.latitude}
+                      onChange={(e) => {
+                        const latStr = e.target.value;
+                        const nLat = Number(latStr);
+                        const nLng = Number(form.longitude);
+                        const grid =
+                          latStr.trim() &&
+                          form.longitude.trim() &&
+                          Number.isFinite(nLat) &&
+                          Number.isFinite(nLng)
+                            ? latLngToMaidenhead(nLat, nLng)
+                            : null;
+                        setForm({
+                          ...form,
+                          latitude: latStr,
+                          ...(grid ? { gridLocator: grid } : {}),
+                        });
+                      }}
+                      placeholder="13.756300"
+                      className={`${inputClass} font-mono`}
                     />
                   </div>
-                )}
+                  <div>
+                    <label className={labelClass}>Longitude (WGS84) *</label>
+                    <input
+                      type="text"
+                      value={form.longitude}
+                      onChange={(e) => {
+                        const lngStr = e.target.value;
+                        const nLat = Number(form.latitude);
+                        const nLng = Number(lngStr);
+                        const grid =
+                          form.latitude.trim() &&
+                          lngStr.trim() &&
+                          Number.isFinite(nLat) &&
+                          Number.isFinite(nLng)
+                            ? latLngToMaidenhead(nLat, nLng)
+                            : null;
+                        setForm({
+                          ...form,
+                          longitude: lngStr,
+                          ...(grid ? { gridLocator: grid } : {}),
+                        });
+                      }}
+                      placeholder="100.501800"
+                      className={`${inputClass} font-mono`}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Grid Locator (6 หลัก)</label>
+                    <input
+                      type="text"
+                      value={form.gridLocator}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          gridLocator: e.target.value.toUpperCase(),
+                        })
+                      }
+                      placeholder="OK03GS"
+                      className={`${inputClass} font-mono uppercase`}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.sameAddressAsApplicant}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          sameAddressAsApplicant: e.target.checked,
+                        })
+                      }
+                    />
+                    <span>สถานที่ตั้งสถานีเป็นที่เดียวกับที่อยู่ของผู้ขอรับอนุญาต</span>
+                  </label>
+
+                  {!form.sameAddressAsApplicant && (
+                    <div className="pt-2">
+                      <ThaiAddressFields
+                        value={form.stationAddress}
+                        onChange={(nextAddr) =>
+                          setForm({ ...form, stationAddress: nextAddr })
+                        }
+                        addressLabel="ที่อยู่สถานที่ตั้งสถานี (บ้านเลขที่ หมู่ ซอย ถนน)"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
 
-              {/* Show Frequency Coordination right after picking coordinates! */}
-              <FrequencyCoordinationCard
-                latitude={form.latitude}
-                longitude={form.longitude}
-                stationType={form.stationType}
-                selectedFreq1={form.expectedFrequency1}
-                selectedFreq2={form.expectedFrequency2}
-                onSelectFreq1={(val) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    expectedFrequency1: val,
-                    ...(prev.expectedFrequency2 === val
-                      ? { expectedFrequency2: "" }
-                      : {}),
-                  }))
-                }
-                onSelectFreq2={(val) =>
-                  setForm((prev) => ({ ...prev, expectedFrequency2: val }))
-                }
-              />
+              {/* Service Type & Frequency Selection (Section 3) */}
+              <div className="space-y-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <h2 className="text-base font-bold">
+                  ๒. ประเภทสถานี เหตุผล และเลือกความถี่ (ส่วนที่ ๓)
+                </h2>
+
+                <div>
+                  <label className={labelClass}>ประเภทของสถานี *</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+                    {(
+                      Object.entries(STATION_TYPE_LABELS) as [
+                        StationTypeOption,
+                        string,
+                      ][]
+                    ).map(([val, label]) => (
+                      <label
+                        key={val}
+                        className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer text-xs sm:text-sm transition ${
+                          form.stationType === val
+                            ? "bg-blue-50 dark:bg-blue-950/40 border-blue-400 dark:border-blue-700 font-medium"
+                            : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="stationType"
+                          checked={form.stationType === val}
+                          onChange={() => setForm({ ...form, stationType: val })}
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className={labelClass}>เหตุผลที่ขอรับอนุญาต *</label>
+                    <select
+                      value={form.reason}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          reason: e.target.value as ApplicationReasonOption,
+                        })
+                      }
+                      className={inputClass}
+                    >
+                      {(
+                        Object.entries(APPLICATION_REASON_LABELS) as [
+                          ApplicationReasonOption,
+                          string,
+                        ][]
+                      ).map(([val, label]) => (
+                        <option key={val} value={val}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>ย่านความถี่ที่ขอรับอนุญาต *</label>
+                    <div className="flex flex-wrap gap-2.5 pt-1">
+                      {(
+                        [
+                          ["10m_28mhz", "๑๐ เมตร (28 MHz)"],
+                          ["2m_144mhz", "๒ เมตร (144 MHz)"],
+                        ] as [FrequencyBandOption, string][]
+                      ).map(([val, label]) => (
+                        <label
+                          key={val}
+                          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer text-xs sm:text-sm"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={form.frequencyBands.includes(val)}
+                            onChange={() => toggleBand(val)}
+                          />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Frequency Coordination right above the dropdowns */}
+                <FrequencyCoordinationCard
+                  latitude={form.latitude}
+                  longitude={form.longitude}
+                  stationType={form.stationType}
+                  selectedFreq1={form.expectedFrequency1}
+                  selectedFreq2={form.expectedFrequency2}
+                  onSelectFreq1={(val) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      expectedFrequency1: val,
+                      ...(prev.expectedFrequency2 === val
+                        ? { expectedFrequency2: "" }
+                        : {}),
+                    }))
+                  }
+                  onSelectFreq2={(val) =>
+                    setForm((prev) => ({ ...prev, expectedFrequency2: val }))
+                  }
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className={labelClass}>
+                      ความถี่ที่คาดว่าจะใช้งาน (ความถี่ที่ ๑)
+                    </label>
+                    <select
+                      value={form.expectedFrequency1}
+                      onChange={(e) => {
+                        const next1 = e.target.value;
+                        setForm({
+                          ...form,
+                          expectedFrequency1: next1,
+                          ...(form.expectedFrequency2 === next1
+                            ? { expectedFrequency2: "" }
+                            : {}),
+                        });
+                      }}
+                      className={`${inputClass} font-mono`}
+                    >
+                      <option value="">-- เลือกความถี่ที่ ๑ --</option>
+                      <optgroup label="Digital (V74–V78, V84–V86)">
+                        {AR01_DIGITAL_FREQUENCIES.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.value}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Analog (V79–V83, V87–V89)">
+                        {AR01_ANALOG_FREQUENCIES.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.value}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelClass}>
+                      ความถี่ที่คาดว่าจะใช้งาน (ความถี่ที่ ๒)
+                    </label>
+                    <select
+                      value={form.expectedFrequency2}
+                      onChange={(e) =>
+                        setForm({ ...form, expectedFrequency2: e.target.value })
+                      }
+                      className={`${inputClass} font-mono`}
+                    >
+                      <option value="">ไม่ระบุ</option>
+                      <optgroup label="Digital (V74–V78, V84–V86)">
+                        {AR01_DIGITAL_FREQUENCIES.map((opt) => (
+                          <option
+                            key={opt.value}
+                            value={opt.value}
+                            disabled={opt.value === form.expectedFrequency1}
+                          >
+                            {opt.value}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Analog (V79–V83, V87–V89)">
+                        {AR01_ANALOG_FREQUENCIES.map((opt) => (
+                          <option
+                            key={opt.value}
+                            value={opt.value}
+                            disabled={opt.value === form.expectedFrequency1}
+                          >
+                            {opt.value}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
-          {/* STEP 4: Section 5 */}
-          {step === 4 && (
+          {/* STEP 3: Section 5 */}
+          {step === 3 && (
             <div className="space-y-6">
               <h2 className="text-base font-bold">ส่วนที่ ๕ ข้อมูลอุปกรณ์และสายอากาศ</h2>
 
@@ -1294,8 +1279,8 @@ export function Ar01FormWizard({
             </div>
           )}
 
-          {/* STEP 5: Section 6 & 7 */}
-          {step === 5 && (
+          {/* STEP 4: Section 6 & 7 */}
+          {step === 4 && (
             <div className="space-y-6">
               <div className="space-y-4">
                 <h2 className="text-base font-bold">
@@ -1528,8 +1513,8 @@ export function Ar01FormWizard({
             </div>
           )}
 
-          {/* STEP 6: Section 8 Review & Submit */}
-          {step === 6 && (
+          {/* STEP 5: Section 8 Review & Submit */}
+          {step === 5 && (
             <div className="space-y-5">
               <h2 className="text-base font-bold">
                 ส่วนที่ ๘ ตรวจสอบข้อมูลและรับรองเอกสาร
@@ -1613,10 +1598,10 @@ export function Ar01FormWizard({
               <span>ย้อนกลับ</span>
             </button>
 
-            {step < 6 ? (
+            {step < 5 ? (
               <button
                 type="button"
-                onClick={() => setStep((s) => Math.min(6, s + 1))}
+                onClick={() => setStep((s) => Math.min(5, s + 1))}
                 className="h-10 inline-flex items-center gap-1.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition"
               >
                 <span>ถัดไป</span>
