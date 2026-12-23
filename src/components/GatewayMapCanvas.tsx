@@ -16,6 +16,10 @@ interface GatewayMapCanvasProps {
   isDarkTheme: boolean;
   showCoverage: boolean;
   coverageOpacity: number;
+  defaultBasemap?: BasemapId;
+  defaultCenter?: [number, number];
+  defaultZoom?: number;
+  networkColors?: Record<string, string>;
 }
 
 const THAILAND_CENTER: [number, number] = [100.9925, 13.7563];
@@ -91,6 +95,7 @@ function getBasemapStyle(
 function stationsToGeoJson(
   stations: GatewayStation[],
   selectedId: string | null,
+  networkColors?: Record<string, string>,
 ): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: "FeatureCollection",
@@ -106,7 +111,7 @@ function stationsToGeoJson(
           id: s.id,
           callsign: s.callsign,
           linkedNetwork: s.linkedNetwork,
-          color: getNetworkColor(s.linkedNetwork).hex,
+          color: getNetworkColor(s.linkedNetwork, networkColors).hex,
           selected: s.id === selectedId ? 1 : 0,
           isFallback: s.coordinateSource === "locator_fallback" ? 1 : 0,
         },
@@ -122,6 +127,10 @@ export function GatewayMapCanvas({
   isDarkTheme,
   showCoverage,
   coverageOpacity,
+  defaultBasemap = "auto",
+  defaultCenter = THAILAND_CENTER,
+  defaultZoom = THAILAND_ZOOM,
+  networkColors,
 }: GatewayMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -131,7 +140,7 @@ export function GatewayMapCanvas({
   const selectedStationRef = useRef<GatewayStation | null>(selectedStation);
   const showCoverageRef = useRef(showCoverage);
   const coverageOpacityRef = useRef(coverageOpacity);
-  const [basemap, setBasemap] = useState<BasemapId>("auto");
+  const [basemap, setBasemap] = useState<BasemapId>(defaultBasemap);
   const [showBasemapMenu, setShowBasemapMenu] = useState(false);
 
   stationsRef.current = stations;
@@ -141,8 +150,8 @@ export function GatewayMapCanvas({
   coverageOpacityRef.current = coverageOpacity;
 
   const geojson = useMemo(
-    () => stationsToGeoJson(stations, selectedStation?.id ?? null),
-    [stations, selectedStation?.id],
+    () => stationsToGeoJson(stations, selectedStation?.id ?? null, networkColors),
+    [stations, selectedStation?.id, networkColors],
   );
   const geojsonRef = useRef(geojson);
   geojsonRef.current = geojson;
@@ -320,8 +329,8 @@ export function GatewayMapCanvas({
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: getBasemapStyle(basemap, isDarkTheme),
-      center: THAILAND_CENTER,
-      zoom: THAILAND_ZOOM,
+      center: defaultCenter,
+      zoom: defaultZoom,
       attributionControl: { compact: true },
     });
 
@@ -442,8 +451,8 @@ export function GatewayMapCanvas({
 
   const handleResetView = () => {
     mapRef.current?.flyTo({
-      center: THAILAND_CENTER,
-      zoom: THAILAND_ZOOM,
+      center: defaultCenter,
+      zoom: defaultZoom,
       duration: 500,
     });
   };
@@ -516,7 +525,7 @@ export function GatewayMapCanvas({
           </div>
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {legendNetworks.slice(0, 8).map(([network, count]) => {
-              const color = getNetworkColor(network);
+              const color = getNetworkColor(network, networkColors);
               return (
                 <div
                   key={network}

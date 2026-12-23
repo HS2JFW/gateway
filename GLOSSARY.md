@@ -43,3 +43,11 @@ _Avoid_: License status, active flag, online state
 **Coverage Area**:
 The geographic area intended to be served by a **Gateway Station** over RF.
 _Avoid_: Service zone, footprint, radius
+
+**Coverage Overlay**:
+A georeferenced RF propagation image (such as a Radio Mobile export) rendered on top of the map for a **Gateway Station**.
+_Avoid_: Coverage map, heatmap, ground overlay, RF image
+
+**Administrator**:
+A trusted operator with access to the system settings console to manage data connections, visibility rules, and **Coverage Overlays**.
+_Avoid_: Admin, maintainer, superuser, keeper

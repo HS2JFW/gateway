@@ -98,8 +98,26 @@ const FALLBACK_COLORS: NetworkColorStyle[] = [
   },
 ];
 
-export function getNetworkColor(linkedNetwork: string): NetworkColorStyle {
+export function getNetworkColor(
+  linkedNetwork: string,
+  customColors?: Record<string, string>,
+): NetworkColorStyle {
   const key = linkedNetwork.trim().toLowerCase();
+  if (customColors) {
+    for (const [customKey, hex] of Object.entries(customColors)) {
+      if (
+        customKey.trim().toLowerCase() === key &&
+        /^#[0-9a-fA-F]{6}$/.test(hex.trim())
+      ) {
+        return {
+          hex: hex.trim(),
+          badgeClass:
+            "bg-slate-100 text-slate-800 border-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700",
+          dotClass: "bg-slate-500",
+        };
+      }
+    }
+  }
   if (NETWORK_COLOR_MAP[key]) {
     return NETWORK_COLOR_MAP[key];
   }

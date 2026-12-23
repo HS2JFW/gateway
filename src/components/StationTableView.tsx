@@ -17,6 +17,7 @@ interface StationTableViewProps {
   stations: GatewayStation[];
   distancesById: Map<string, number>;
   selectedStationId: string | null;
+  networkColors?: Record<string, string>;
   onSelectStation: (station: GatewayStation, openMap?: boolean) => void;
 }
 
@@ -24,6 +25,7 @@ export function StationTableView({
   stations,
   distancesById,
   selectedStationId,
+  networkColors,
   onSelectStation,
 }: StationTableViewProps) {
   const [sortKey, setSortKey] = useState<SortKey>(
@@ -155,7 +157,7 @@ export function StationTableView({
                 </tr>
               ) : (
                 sorted.map((s) => {
-                  const netColor = getNetworkColor(s.linkedNetwork);
+                  const netColor = getNetworkColor(s.linkedNetwork, networkColors);
                   const statusClass = getStatusBadgeClass(s.status);
                   const dist = distancesById.get(s.id);
                   const isSelected = s.id === selectedStationId;

@@ -11,6 +11,7 @@ import {
   Sun,
   Table2,
 } from "lucide-react";
+import type { PublicSiteConfig } from "@/data/config-store";
 import { stationsToCsv } from "@/domain/csv";
 import { haversineKm } from "@/domain/maidenhead";
 import type {
@@ -28,9 +29,13 @@ type ViewMode = "map" | "table" | "summary";
 
 interface GatewayExplorerProps {
   initialDataset: GatewayDataset;
+  siteConfig: PublicSiteConfig;
 }
 
-export function GatewayExplorer({ initialDataset }: GatewayExplorerProps) {
+export function GatewayExplorer({
+  initialDataset,
+  siteConfig,
+}: GatewayExplorerProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("map");
   const [isDark, setIsDark] = useState(false);
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
@@ -262,11 +267,13 @@ export function GatewayExplorer({ initialDataset }: GatewayExplorerProps) {
           </div>
           <div className="min-w-0">
             <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
-              GatewayMap
+              {siteConfig.site.title}
             </h1>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">
-              สถานีเชื่อมโยงโครงข่ายวิทยุสมัครเล่นประเทศไทย
-            </p>
+            {siteConfig.site.subtitle && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">
+                {siteConfig.site.subtitle}
+              </p>
+            )}
           </div>
         </div>
 
@@ -364,6 +371,13 @@ export function GatewayExplorer({ initialDataset }: GatewayExplorerProps) {
               isDarkTheme={isDark}
               showCoverage={showCoverage}
               coverageOpacity={coverageOpacity}
+              defaultBasemap={siteConfig.map.defaultBasemap}
+              defaultCenter={[
+                siteConfig.map.defaultCenterLng,
+                siteConfig.map.defaultCenterLat,
+              ]}
+              defaultZoom={siteConfig.map.defaultZoom}
+              networkColors={siteConfig.map.networkColors}
             />
 
             {/* Nearest stations quick strip when Near Me is active */}
@@ -412,6 +426,7 @@ export function GatewayExplorer({ initialDataset }: GatewayExplorerProps) {
             stations={filteredStations}
             distancesById={distancesById}
             selectedStationId={selectedStationId}
+            networkColors={siteConfig.map.networkColors}
             onSelectStation={handleSelectStation}
           />
         )}
@@ -419,6 +434,7 @@ export function GatewayExplorer({ initialDataset }: GatewayExplorerProps) {
         {viewMode === "summary" && (
           <SummaryView
             stations={filteredStations}
+            networkColors={siteConfig.map.networkColors}
             onFilterByNetwork={(network) => {
               setFilters((f) => ({ ...f, linkedNetwork: network }));
               setViewMode("map");
@@ -440,6 +456,8 @@ export function GatewayExplorer({ initialDataset }: GatewayExplorerProps) {
           }
           showCoverage={showCoverage}
           coverageOpacity={coverageOpacity}
+          networkColors={siteConfig.map.networkColors}
+          reportIssueUrl={siteConfig.site.reportIssueUrl}
           onToggleCoverage={setShowCoverage}
           onChangeCoverageOpacity={setCoverageOpacity}
           onClose={() => setSelectedStationId(null)}

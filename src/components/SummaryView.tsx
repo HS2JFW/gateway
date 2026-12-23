@@ -7,12 +7,14 @@ import type { GatewayStation } from "@/domain/types";
 
 interface SummaryViewProps {
   stations: GatewayStation[];
+  networkColors?: Record<string, string>;
   onFilterByNetwork: (network: string) => void;
   onFilterByProvince: (province: string) => void;
 }
 
 export function SummaryView({
   stations,
+  networkColors,
   onFilterByNetwork,
   onFilterByProvince,
 }: SummaryViewProps) {
@@ -110,7 +112,7 @@ export function SummaryView({
             </p>
             <div className="space-y-3">
               {stats.networks.map(([network, count]) => {
-                const color = getNetworkColor(network);
+                const color = getNetworkColor(network, networkColors);
                 const pct = Math.round((count / maxNetwork) * 100);
                 return (
                   <button

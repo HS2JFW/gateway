@@ -9,6 +9,10 @@
 .env
 .env*.local
 
+# Runtime persistent data (Admin config & uploaded coverages)
+/data/
+/coverage-zips/
+
 # Misc
 .DS_Store
 *.pem

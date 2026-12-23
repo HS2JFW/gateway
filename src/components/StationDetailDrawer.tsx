@@ -23,6 +23,8 @@ interface StationDetailDrawerProps {
   distanceKm: number | null;
   showCoverage: boolean;
   coverageOpacity: number;
+  networkColors?: Record<string, string>;
+  reportIssueUrl?: string;
   onToggleCoverage: (show: boolean) => void;
   onChangeCoverageOpacity: (opacity: number) => void;
   onClose: () => void;
@@ -33,6 +35,8 @@ export function StationDetailDrawer({
   distanceKm,
   showCoverage,
   coverageOpacity,
+  networkColors,
+  reportIssueUrl,
   onToggleCoverage,
   onChangeCoverageOpacity,
   onClose,
@@ -41,7 +45,7 @@ export function StationDetailDrawer({
 
   if (!station) return null;
 
-  const networkColor = getNetworkColor(station.linkedNetwork);
+  const networkColor = getNetworkColor(station.linkedNetwork, networkColors);
   const statusBadge = getStatusBadgeClass(station.status);
 
   const copyToClipboard = async (value: string, fieldName: string) => {
@@ -370,6 +374,17 @@ export function StationDetailDrawer({
             </>
           )}
         </button>
+        {reportIssueUrl && (
+          <a
+            href={reportIssueUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center px-2.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            title="แจ้งแก้ไขข้อมูลสถานี"
+          >
+            แจ้งแก้ไข
+          </a>
+        )}
       </div>
     </aside>
   );

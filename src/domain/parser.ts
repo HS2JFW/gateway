@@ -202,12 +202,21 @@ function parseNumberStrict(value: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+export interface ParseSheetOptions {
+  mismatchThresholdKm?: number;
+}
+
 /**
  * Parses a raw 2D matrix from Google Sheets (first row = headers) into
  * validated, normalized GatewayStation objects using the public allowlist.
  */
-export function parseSheetValues(rows: string[][]): GatewayStation[] {
+export function parseSheetValues(
+  rows: string[][],
+  options?: ParseSheetOptions,
+): GatewayStation[] {
   if (rows.length < 2) return [];
+  const mismatchThresholdKm =
+    options?.mismatchThresholdKm ?? MISMATCH_THRESHOLD_KM;
 
   const headerRow = rows[0];
   const columnIndices: Partial<Record<keyof RawAllowedRow, number>> = {};
@@ -280,7 +289,7 @@ export function parseSheetValues(rows: string[][]): GatewayStation[] {
         const distKm = Math.round(
           haversineKm({ lat: rawLat, lng: rawLng }, locatorCoords),
         );
-        if (distKm > MISMATCH_THRESHOLD_KM) {
+        if (distKm > mismatchThresholdKm) {
           qualityIssues.push({
             code: "coordinate_locator_mismatch",
             message: `พิกัดใน Sheet ห่างจาก Grid Locator (${locator}) ประมาณ ${distKm.toLocaleString()} กม.`,
