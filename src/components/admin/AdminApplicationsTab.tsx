@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { SessionUser } from "@/data/session";
+import { FrequencyCoordinationCard } from "@/components/rf/FrequencyCoordinationCard";
 import { PropagationPreviewCard } from "@/components/rf/PropagationPreviewCard";
 import {
   APPLICATION_REASON_LABELS,
@@ -509,6 +510,16 @@ export function AdminApplicationsTab({
                   </strong>
                 </div>
               </div>
+
+              {/* Frequency Coordination Check for Reviewers */}
+              <FrequencyCoordinationCard
+                latitude={selected.payload.latitude}
+                longitude={selected.payload.longitude}
+                stationType={selected.payload.stationType}
+                selectedFreq1={selected.payload.expectedFrequency1}
+                selectedFreq2={selected.payload.expectedFrequency2}
+                excludeReferenceCode={selected.referenceCode}
+              />
 
               {/* RF Propagation Estimate for Reviewers */}
               <PropagationPreviewCard payload={selected.payload} compact />

@@ -29,6 +29,7 @@ import {
 } from "@/domain/ar01-types";
 import { latLngToMaidenhead } from "@/domain/maidenhead";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { FrequencyCoordinationCard } from "@/components/rf/FrequencyCoordinationCard";
 import { PropagationPreviewCard } from "@/components/rf/PropagationPreviewCard";
 import { FEEDLINE_PRESETS } from "@/domain/rf-propagation";
 import { LocationPickerMap } from "./LocationPickerMap";
@@ -722,6 +723,27 @@ export function Ar01FormWizard({
                   </select>
                 </div>
               </div>
+
+              {/* Frequency Coordination helper (when coords are set) */}
+              <FrequencyCoordinationCard
+                latitude={form.latitude}
+                longitude={form.longitude}
+                stationType={form.stationType}
+                selectedFreq1={form.expectedFrequency1}
+                selectedFreq2={form.expectedFrequency2}
+                onSelectFreq1={(val) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    expectedFrequency1: val,
+                    ...(prev.expectedFrequency2 === val
+                      ? { expectedFrequency2: "" }
+                      : {}),
+                  }))
+                }
+                onSelectFreq2={(val) =>
+                  setForm((prev) => ({ ...prev, expectedFrequency2: val }))
+                }
+              />
             </div>
           )}
 
@@ -843,6 +865,27 @@ export function Ar01FormWizard({
                   </div>
                 )}
               </div>
+
+              {/* Show Frequency Coordination right after picking coordinates! */}
+              <FrequencyCoordinationCard
+                latitude={form.latitude}
+                longitude={form.longitude}
+                stationType={form.stationType}
+                selectedFreq1={form.expectedFrequency1}
+                selectedFreq2={form.expectedFrequency2}
+                onSelectFreq1={(val) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    expectedFrequency1: val,
+                    ...(prev.expectedFrequency2 === val
+                      ? { expectedFrequency2: "" }
+                      : {}),
+                  }))
+                }
+                onSelectFreq2={(val) =>
+                  setForm((prev) => ({ ...prev, expectedFrequency2: val }))
+                }
+              />
             </div>
           )}
 

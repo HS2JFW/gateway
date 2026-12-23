@@ -670,6 +670,48 @@ export function AdminDashboard({
                     className={`${inputClass} font-mono`}
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5">
+                    ระยะปลอดภัย Co-channel ความถี่เดียวกัน (กม.)
+                  </label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={500}
+                    value={config.cache.coChannelMinKm}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        cache: {
+                          ...config.cache,
+                          coChannelMinKm: Number(e.target.value),
+                        },
+                      })
+                    }
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1.5">
+                    ระยะปลอดภัยช่องข้างเคียง ±12.5 kHz (กม.)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={config.cache.adjacentChannelMinKm}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        cache: {
+                          ...config.cache,
+                          adjacentChannelMinKm: Number(e.target.value),
+                        },
+                      })
+                    }
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-between flex-wrap gap-2 pt-1">

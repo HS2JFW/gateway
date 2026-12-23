@@ -79,3 +79,7 @@ _Avoid_: Permit file, certificate, attachment
 **Propagation Estimate**:
 A calculated RF link budget and predicted coverage contour generated from the technical parameters in a **Station Application**, distinct from an uploaded **Coverage Overlay**.
 _Avoid_: Coverage simulation, radio mobile estimate, signal prediction
+
+**Frequency Coordination**:
+The evaluation of candidate **Channels** for a **Station Application** against existing **Gateway Stations** and active applications to avoid co-channel and adjacent-channel RF interference.
+_Avoid_: Frequency check, interference scan, channel picker

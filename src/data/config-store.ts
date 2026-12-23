@@ -74,6 +74,8 @@ export interface StoredSystemConfig extends PublicSiteConfig {
   cache: {
     ttlSeconds: number;
     mismatchThresholdKm: number;
+    coChannelMinKm: number;
+    adjacentChannelMinKm: number;
   };
   smtp: StoredSmtpConfig;
   oauth: StoredOAuthConfig;
@@ -92,6 +94,8 @@ export interface AdminSafeConfigView extends PublicSiteConfig {
   cache: {
     ttlSeconds: number;
     mismatchThresholdKm: number;
+    coChannelMinKm: number;
+    adjacentChannelMinKm: number;
   };
   smtp: {
     host: string;
@@ -201,6 +205,8 @@ function getDefaultConfig(): StoredSystemConfig {
     cache: {
       ttlSeconds: Number.isFinite(envTtl) && envTtl >= 10 ? envTtl : 300,
       mismatchThresholdKm: 100,
+      coChannelMinKm: 80,
+      adjacentChannelMinKm: 15,
     },
     smtp: {
       host: process.env.SMTP_HOST?.trim() || "",
@@ -476,6 +482,8 @@ export interface AdminConfigUpdateInput {
   cache?: {
     ttlSeconds?: number;
     mismatchThresholdKm?: number;
+    coChannelMinKm?: number;
+    adjacentChannelMinKm?: number;
   };
   smtp?: {
     host?: string;
@@ -542,6 +550,16 @@ export function saveAdminConfig(input: AdminConfigUpdateInput): AdminSafeConfigV
         )
       : current.cache.mismatchThresholdKm;
 
+  const nextCoChannel =
+    input.cache?.coChannelMinKm !== undefined
+      ? Math.max(5, Math.min(500, Math.round(Number(input.cache.coChannelMinKm))))
+      : current.cache.coChannelMinKm;
+
+  const nextAdjacent =
+    input.cache?.adjacentChannelMinKm !== undefined
+      ? Math.max(1, Math.min(200, Math.round(Number(input.cache.adjacentChannelMinKm))))
+      : current.cache.adjacentChannelMinKm;
+
   const next: StoredSystemConfig = {
     site: {
       title: input.site?.title?.trim() || current.site.title,
@@ -601,6 +619,12 @@ export function saveAdminConfig(input: AdminConfigUpdateInput): AdminSafeConfigV
       mismatchThresholdKm: Number.isFinite(nextThreshold)
         ? nextThreshold
         : current.cache.mismatchThresholdKm,
+      coChannelMinKm: Number.isFinite(nextCoChannel)
+        ? nextCoChannel
+        : current.cache.coChannelMinKm,
+      adjacentChannelMinKm: Number.isFinite(nextAdjacent)
+        ? nextAdjacent
+        : current.cache.adjacentChannelMinKm,
     },
     smtp: {
       host:
