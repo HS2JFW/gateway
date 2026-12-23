@@ -1,0 +1,711 @@
+import fs from "fs";
+import path from "path";
+import {
+  formatThaiBuddhistDate,
+  type StationApplicationRecord,
+} from "./ar01-types";
+
+let cachedFontCss: string | null = null;
+
+function getEmbeddedSarabunCss(): string {
+  if (cachedFontCss) return cachedFontCss;
+  const fontDir = path.join(process.cwd(), "public", "fonts");
+  const regularB64 = fs
+    .readFileSync(path.join(fontDir, "Sarabun-Regular.ttf"))
+    .toString("base64");
+  const boldB64 = fs
+    .readFileSync(path.join(fontDir, "Sarabun-Bold.ttf"))
+    .toString("base64");
+
+  cachedFontCss = `
+    @font-face {
+      font-family: 'SarabunEmbedded';
+      src: url('data:font/ttf;base64,${regularB64}') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'SarabunEmbedded';
+      src: url('data:font/ttf;base64,${boldB64}') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+  `;
+  return cachedFontCss;
+}
+
+function esc(value: string | null | undefined): string {
+  return (value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function escMultiline(value: string | null | undefined): string {
+  return esc(value).replace(/\r?\n/g, "<br/>");
+}
+
+function chk(checked: boolean): string {
+  if (checked) {
+    return `<span class="chk chk-on"><svg viewBox="0 0 12 12" width="10" height="10"><path d="M2 6.2 L4.8 9.2 L10.2 2.5" fill="none" stroke="#0d47a1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+  }
+  return `<span class="chk"></span>`;
+}
+
+function pageFooter(pageNumThai?: string): string {
+  const topNum = pageNumThai
+    ? `<div class="page-num">${esc(pageNumThai)}</div>`
+    : "";
+  return `
+    ${topNum}
+    <div class="doc-footer">
+      <div class="footer-title">แบบคำขออนุญาตตั้งสถานีวิทยุสมัครเล่นที่เชื่อมโยงผ่านโครงข่ายอื่น (แบบ AR-01)</div>
+      <div class="footer-code">คท.0-566/00</div>
+    </div>
+  `;
+}
+
+/**
+ * Renders the official 6-page A4 NBTC AR-01 (คท.0-566/00) HTML document
+ * with embedded Sarabun fonts for HarfBuzz-accurate Thai PDF rendering.
+ */
+export function renderAr01Html(record: StationApplicationRecord): string {
+  const { payload: p, association: a } = record;
+  const fontCss = getEmbeddedSarabunCss();
+
+  const stAddr = p.sameAddressAsApplicant
+    ? { addressLine: "", subdistrict: "", district: "", province: "", postalCode: "" }
+    : p.stationAddress;
+
+  const rxAnt = p.sameTxRxAntenna
+    ? {
+        pattern: "",
+        description: "",
+        azimuthDeg: "",
+        gainDbd: "",
+        heightMeters: "",
+        feedlineType: "",
+        feedlineLength: "",
+      }
+    : p.rxAntenna;
+
+  const renderCoordinatorTable = (
+    title: string,
+    coord: StationApplicationRecord["payload"]["coordinator1"],
+  ) => {
+    const mins: [number, string][] = [
+      [5, "๕"],
+      [10, "๑๐"],
+      [15, "๑๕"],
+      [20, "๒๐"],
+      [25, "๒๕"],
+      [30, "๓๐"],
+    ];
+    return `
+      <table class="form-table" style="margin-top: 8px;">
+        <tr>
+          <td colspan="7" class="sub-hdr">${esc(title)}</td>
+        </tr>
+        <tr>
+          <td style="width: 46%;">เวลาที่สามารถใช้ในการปิดสถานี (นาที)</td>
+          ${mins
+            .map(([val, thai]) => {
+              const active = coord.responseMinutes === val;
+              return `<td class="center ${active ? "min-selected" : ""}" style="width: 9%;">${active ? "✓ " : ""}${thai}</td>`;
+            })
+            .join("")}
+        </tr>
+        <tr>
+          <td>ชื่อ - นามสกุล</td>
+          <td colspan="6" class="val">${esc(coord.fullName)}</td>
+        </tr>
+        <tr>
+          <td>สัญญาณเรียกขาน</td>
+          <td colspan="6" class="val">${esc(coord.callsign)}</td>
+        </tr>
+        <tr>
+          <td>หมายเลขโทรศัพท์เคลื่อนที่</td>
+          <td colspan="6" class="val">${esc(coord.mobilePhone)}</td>
+        </tr>
+      </table>
+    `;
+  };
+
+  return `<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    ${fontCss}
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'SarabunEmbedded', sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #111;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page {
+      position: relative;
+      width: 210mm;
+      height: 297mm;
+      padding: 16mm 16mm 22mm 16mm;
+      page-break-after: always;
+      break-after: page;
+      overflow: hidden;
+    }
+    .page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .page-num {
+      position: absolute;
+      top: 8mm;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 13.5px;
+    }
+    .doc-footer {
+      position: absolute;
+      bottom: 10mm;
+      right: 16mm;
+      text-align: right;
+    }
+    .footer-title {
+      font-size: 10.5px;
+      color: #444;
+    }
+    .footer-code {
+      font-size: 12px;
+      font-weight: 700;
+      color: #111;
+    }
+    table.form-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    table.form-table td, table.form-table th {
+      border: 1px solid #333;
+      padding: 4px 7px;
+      vertical-align: middle;
+      word-wrap: break-word;
+    }
+    .sec-hdr {
+      background: #f1f4f8;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 5px 8px !important;
+    }
+    .sub-hdr {
+      background: #f8fafc;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .val {
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .muted {
+      color: #555;
+      font-size: 12px;
+    }
+    .center {
+      text-align: center;
+    }
+    .min-selected {
+      background: #dbeafe;
+      color: #0d47a1;
+      font-weight: 700;
+    }
+    .chk {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 13px;
+      height: 13px;
+      border: 1px solid #222;
+      vertical-align: -2px;
+      margin-right: 6px;
+      background: #fff;
+    }
+    .chk-on {
+      border-color: #0d47a1;
+      background: #eff6ff;
+    }
+    .bullet-list {
+      margin: 4px 0 0 18px;
+      padding: 0;
+    }
+    .bullet-list li {
+      margin-bottom: 2px;
+    }
+    .sub-list {
+      list-style: none;
+      margin: 2px 0 2px 18px;
+      padding: 0;
+    }
+    .opt-line {
+      margin: 3px 0;
+    }
+    .indent-1 {
+      padding-left: 16px;
+    }
+    .indent-2 {
+      padding-left: 34px;
+    }
+    .sig-block {
+      margin-left: 44%;
+      margin-top: 22px;
+      line-height: 1.85;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== PAGE 1 ==================== -->
+  <section class="page">
+    ${pageFooter()}
+    <table class="form-table" style="margin-bottom: 14px;">
+      <tr>
+        <td rowspan="2" class="center" style="width: 18%;">
+          <div style="font-size: 22px; font-weight: 700; color: #b91c1c; letter-spacing: 0.5px;">กสทช.</div>
+          <div style="font-size: 10px; color: #555;">สำนักงาน กสทช.</div>
+        </td>
+        <td rowspan="2" class="center" style="width: 54%;">
+          <div style="font-size: 17px; font-weight: 700;">แบบคำขออนุญาต</div>
+          <div style="font-size: 15px; font-weight: 700;">ตั้งสถานีวิทยุสมัครเล่นที่เชื่อมโยงผ่านโครงข่ายอื่น</div>
+        </td>
+        <td class="center" style="width: 28%; font-weight: 700; font-size: 14px; background: #f8fafc;">
+          แบบ AR-01
+        </td>
+      </tr>
+      <tr>
+        <td style="font-size: 11px; line-height: 1.5;">
+          <div class="center" style="font-weight: 700;">สำหรับเจ้าหน้าที่</div>
+          <div>เอกสารเลขที่ <span class="val">${esc(a.documentNumber || record.referenceCode)}</span></div>
+          <div>วันที่ <span class="val">${esc(a.documentDate || formatThaiBuddhistDate(p.submittedDateIso))}</span></div>
+        </td>
+      </tr>
+    </table>
+
+    <table class="form-table">
+      <tr>
+        <td class="sec-hdr">ส่วนที่ ๑ การเก็บรักษาข้อมูล</td>
+      </tr>
+      <tr>
+        <td style="padding: 10px 12px;">
+          <div>ข้อมูลที่เก็บรวบรวมในแบบฟอร์มนี้ ประกอบด้วย</div>
+          <ul class="bullet-list">
+            <li>ชื่อ และสัญญาณเรียกขาน</li>
+            <li>สำเนาใบอนุญาตพนักงานวิทยุสมัครเล่น</li>
+            <li>ที่อยู่ทางไปรษณีย์ หมายเลขโทรศัพท์ E-mail และ Web site</li>
+            <li>ข้อมูลที่เกี่ยวข้องกับคุณสมบัติของสถานีต่างๆ ได้แก่
+              <ul class="sub-list">
+                <li>- จังหวัดที่ตั้ง</li>
+                <li>- ประเภทของสถานี</li>
+                <li>- เหตุผลที่ขอรับอนุญาต</li>
+                <li>- ย่านความถี่ที่ขอรับอนุญาต</li>
+                <li>- ตำแหน่งที่ตั้งของสถานี</li>
+                <li>- ข้อมูลระบบเครื่องรับ-ส่ง และสายอากาศ</li>
+                <li>- ผู้ประสานงานกรณีต้องการปิดการใช้งาน (Closedown)</li>
+                <li>- แผนภูมิคาดการณ์การแพร่กระจายคลื่นของสถานี พร้อมรายละเอียด</li>
+              </ul>
+            </li>
+          </ul>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding: 10px 12px;">
+          <div>
+            ข้อมูลดังกล่าวจะถูกส่งมายังสำนักงาน กสทช. เพื่อประกอบการพิจารณาอนุญาต ดังนั้น สมาคมวิทยุสมัครเล่นที่ทำหน้าที่บริหารสถานีวิทยุสมัครเล่นควบคุมข่ายจะเก็บข้อมูลดังต่อไปนี้ไว้เพื่อการบริหารจัดการภายใน และเป็นการให้ข้อมูลที่จำเป็นกับผู้ใช้งาน ซึ่งข้อมูลเหล่านี้จะถูกเปิดเผยผ่าน Website ที่จัดทำขึ้น
+          </div>
+          <ul class="bullet-list">
+            <li>สัญญาณเรียกขานของสถานี</li>
+            <li>ความถี่ที่ใช้งาน</li>
+            <li>วิธีการใช้งานสถานี</li>
+            <li>ชื่อและสัญญาณเรียกขานของผู้รับใบอนุญาต</li>
+          </ul>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding: 10px 12px;">
+          <div style="font-weight: 700;">
+            กรุณาทำเครื่องหมาย ✓ สำหรับแจ้งความประสงค์เกี่ยวกับการให้แสดงตำแหน่งที่แท้จริงของที่ตั้งของสถานี
+          </div>
+          <div class="muted" style="margin-bottom: 10px;">
+            (สำนักงาน กสทช. หรือสมาคมวิทยุสมัครเล่นที่ทำหน้าที่บริหารสถานีวิทยุสมัครเล่นควบคุมข่าย จะแสดงตำแหน่งที่ตั้งของสถานีที่แท้จริงของสถานี ยกเว้นท่านจะกำหนดเป็นอย่างอื่น)
+          </div>
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+              <td style="border: none; text-align: center; width: 50%; font-weight: 700; font-size: 14px;">
+                ${chk(p.locationConsent === "agree")} เห็นด้วย
+              </td>
+              <td style="border: none; text-align: center; width: 50%; font-weight: 700; font-size: 14px;">
+                ${chk(p.locationConsent === "disagree")} ไม่เห็นด้วย/ปกปิด
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding: 8px 12px;">
+          <div style="font-weight: 700; text-decoration: underline;">หมายเหตุ</div>
+          <div>หากเห็นด้วยกับการแสดงผลตำแหน่งที่แท้จริง สามารถร้องขอให้ยกเลิกได้ภายหลัง</div>
+        </td>
+      </tr>
+    </table>
+  </section>
+
+  <!-- ==================== PAGE 2 ==================== -->
+  <section class="page">
+    ${pageFooter("-๒-")}
+    <table class="form-table" style="margin-bottom: 14px;">
+      <tr><td colspan="4" class="sec-hdr">ส่วนที่ ๒ ข้อมูลผู้ขอรับอนุญาต</td></tr>
+      <tr>
+        <td style="width: 24%;">ชื่อ - นามสกุล</td>
+        <td colspan="3" class="val">${esc(p.applicantName)}</td>
+      </tr>
+      <tr>
+        <td>สัญญาณเรียกขาน (Call sign)</td>
+        <td colspan="3" class="val">${esc(p.applicantCallsign)}</td>
+      </tr>
+      <tr>
+        <td>ที่อยู่</td>
+        <td colspan="3" class="val">${esc(p.applicantAddress.addressLine)}</td>
+      </tr>
+      <tr>
+        <td style="width: 16%;">ตำบล</td>
+        <td style="width: 34%;" class="val">${esc(p.applicantAddress.subdistrict)}</td>
+        <td style="width: 16%;">อำเภอ</td>
+        <td style="width: 34%;" class="val">${esc(p.applicantAddress.district)}</td>
+      </tr>
+      <tr>
+        <td>จังหวัด</td>
+        <td class="val">${esc(p.applicantAddress.province)}</td>
+        <td>รหัสไปรษณีย์</td>
+        <td class="val">${esc(p.applicantAddress.postalCode)}</td>
+      </tr>
+      <tr>
+        <td colspan="4" class="sub-hdr">หมายเลขโทรศัพท์ที่ติดต่อได้</td>
+      </tr>
+      <tr>
+        <td>โทรศัพท์บ้าน</td>
+        <td class="val">${esc(p.homePhone)}</td>
+        <td>โทรศัพท์เคลื่อนที่</td>
+        <td class="val">${esc(p.mobilePhone)}</td>
+      </tr>
+      <tr>
+        <td>E-mail</td>
+        <td colspan="3" class="val">${esc(p.email)}</td>
+      </tr>
+    </table>
+
+    <table class="form-table">
+      <tr><td colspan="2" class="sec-hdr">ส่วนที่ ๓ ข้อมูลการให้บริการ</td></tr>
+      <tr>
+        <td style="width: 28%;">จังหวัดที่ตั้งของสถานี</td>
+        <td class="val">${esc(p.stationProvince)}</td>
+      </tr>
+      <tr>
+        <td colspan="2" style="padding: 8px 10px;">
+          <div style="font-weight: 700; margin-bottom: 4px;">ประเภทของสถานี (กรุณาทำเครื่องหมาย ✓ ในช่อง □)</div>
+          <div class="indent-1">• สถานีชนิดเสียงพูดแบบ Simplex Analog Voice Gateway</div>
+          <div class="opt-line indent-2">${chk(p.stationType === "echolink")} EchoLink</div>
+          <div class="opt-line indent-2">${chk(p.stationType === "allstarlink")} AllStarLink</div>
+          <div class="indent-1" style="margin-top: 4px;">• สถานีชนิดเสียงพูดแบบ Simplex Digital Voice Gateway</div>
+          <div class="opt-line indent-2">${chk(p.stationType === "dstar")} D-STAR (Digital Smart Technologies for Amateur Radio)</div>
+          <div class="opt-line indent-2">${chk(p.stationType === "dmr")} DMR (Digital Mobile Radio)</div>
+          <div class="opt-line indent-2">${chk(p.stationType === "wires")} WIRES (Wide-coverage Internet Repeater Enhancement System)</div>
+          <div class="opt-line indent-1" style="margin-top: 6px;">${chk(p.stationType === "rf_repeater_link")} สถานีทวนสัญญาณเชื่อมโยงผ่านอินเทอร์เน็ต (RF Repeater Link)</div>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="2" style="padding: 8px 10px;">
+          <div style="font-weight: 700; margin-bottom: 4px;">เหตุผลที่ขอรับอนุญาต (กรุณาทำเครื่องหมาย ✓ ในช่อง □)</div>
+          <div class="opt-line indent-1">${chk(p.reason === "new")} ขออนุญาตใหม่</div>
+          <div class="opt-line indent-1">${chk(p.reason === "renewal")} ขออนุญาต กรณีใบอนุญาตเดิมหมดอายุ</div>
+          <div class="opt-line indent-1">${chk(p.reason === "relocate")} ขอย้ายสถานที่ติดตั้ง</div>
+          <div class="opt-line indent-1">${chk(p.reason === "change_frequency")} ขอเปลี่ยนแปลงความถี่ใช้งาน</div>
+          <div class="opt-line indent-1">${chk(p.reason === "cancel")} แจ้งยกเลิกการใช้งาน</div>
+        </td>
+      </tr>
+      <tr>
+        <td colspan="2" style="padding: 8px 10px;">
+          <div style="font-weight: 700; margin-bottom: 4px;">ย่านความถี่ที่ขอรับอนุญาต (กรุณาทำเครื่องหมาย ✓ ในช่อง □)</div>
+          <div class="opt-line indent-1">${chk(p.frequencyBands.includes("10m_28mhz"))} ๑๐ เมตร (28 MHz)</div>
+          <div class="opt-line indent-1">${chk(p.frequencyBands.includes("2m_144mhz"))} ๒ เมตร (144 MHz)</div>
+        </td>
+      </tr>
+      <tr><td colspan="2" class="sub-hdr">ความถี่ที่คาดว่าจะใช้งาน</td></tr>
+      <tr>
+        <td>ความถี่ที่ ๑</td>
+        <td class="val">${esc(p.expectedFrequency1)}</td>
+      </tr>
+      <tr>
+        <td>ความถี่ที่ ๒</td>
+        <td class="val">${esc(p.expectedFrequency2)}</td>
+      </tr>
+    </table>
+  </section>
+
+  <!-- ==================== PAGE 3 ==================== -->
+  <section class="page">
+    ${pageFooter("-๓-")}
+    <table class="form-table" style="margin-bottom: 12px;">
+      <tr><td colspan="4" class="sec-hdr">ส่วนที่ ๔ ตำแหน่งที่ตั้งสถานี</td></tr>
+      <tr>
+        <td colspan="4" class="sub-hdr">ตำแหน่งตาม WGS84 ให้กรอกข้อมูลเป็นแบบทศนิยม (Decimal) เช่น 13.123456, 100.123456</td>
+      </tr>
+      <tr>
+        <td style="width: 24%;">Latitude</td>
+        <td colspan="3" class="val">${esc(p.latitude)}</td>
+      </tr>
+      <tr>
+        <td>Longitude</td>
+        <td colspan="3" class="val">${esc(p.longitude)}</td>
+      </tr>
+      <tr>
+        <td colspan="2">IARU Grid locator (ความละเอียด ๖ หลัก เช่น OK03AA)</td>
+        <td colspan="2" class="val">${esc(p.gridLocator)}</td>
+      </tr>
+      <tr>
+        <td colspan="4" style="padding: 6px 10px;">
+          <div style="font-weight: 700;">สถานที่ตั้งสถานี (กรุณาทำเครื่องหมาย ✓ ในช่อง □)</div>
+          <div class="opt-line indent-1">${chk(p.sameAddressAsApplicant)} ที่เดียวกับที่อยู่ของผู้ขอรับอนุญาต</div>
+          <div class="opt-line indent-1">${chk(!p.sameAddressAsApplicant)} ที่อื่น กรุณากรอกรายละเอียด</div>
+        </td>
+      </tr>
+      <tr>
+        <td>ที่อยู่</td>
+        <td colspan="3" class="val">${esc(stAddr.addressLine)}</td>
+      </tr>
+      <tr>
+        <td style="width: 16%;">ตำบล</td>
+        <td style="width: 34%;" class="val">${esc(stAddr.subdistrict)}</td>
+        <td style="width: 16%;">อำเภอ</td>
+        <td style="width: 34%;" class="val">${esc(stAddr.district)}</td>
+      </tr>
+      <tr>
+        <td>จังหวัด</td>
+        <td class="val">${esc(stAddr.province)}</td>
+        <td>รหัสไปรษณีย์</td>
+        <td class="val">${esc(stAddr.postalCode)}</td>
+      </tr>
+    </table>
+
+    <table class="form-table">
+      <tr><td colspan="4" class="sec-hdr">ส่วนที่ ๕ ข้อมูลอุปกรณ์</td></tr>
+      <tr>
+        <td colspan="4">${chk(p.sameTxRxTransceiver)} เครื่องวิทยุคมนาคม ภาคส่งและภาครับ เครื่องเดียวกัน (ให้กรอกเฉพาะเครื่องวิทยุคมนาคม - ภาคส่ง)</td>
+      </tr>
+      <tr><td colspan="4" class="sub-hdr">เครื่องวิทยุคมนาคม - ภาคส่ง</td></tr>
+      <tr>
+        <td style="width: 18%;">ตราอักษร</td>
+        <td style="width: 32%;" class="val">${esc(p.txBrand)}</td>
+        <td style="width: 14%;">รุ่น</td>
+        <td style="width: 36%;" class="val">${esc(p.txModel)}</td>
+      </tr>
+      <tr>
+        <td colspan="2">กำลังส่งของเครื่องส่ง (วัตต์)</td>
+        <td colspan="2" class="val">${esc(p.txPowerWatts)}</td>
+      </tr>
+      <tr><td colspan="4" class="sub-hdr">เครื่องวิทยุคมนาคม - ภาครับ</td></tr>
+      <tr>
+        <td>ตราอักษร</td>
+        <td class="val">${esc(p.sameTxRxTransceiver ? "" : p.rxBrand)}</td>
+        <td>รุ่น</td>
+        <td class="val">${esc(p.sameTxRxTransceiver ? "" : p.rxModel)}</td>
+      </tr>
+      <tr>
+        <td colspan="2">เป็นเครื่องที่รองรับการใช้งาน FM Narrow หรือไม่</td>
+        <td>${chk(p.supportsFmNarrow === "yes")} รองรับ</td>
+        <td>${chk(p.supportsFmNarrow === "no")} ไม่รองรับ</td>
+      </tr>
+      <tr>
+        <td colspan="2">เป็นเครื่องที่รองรับการใช้งาน CTCSS หรือไม่</td>
+        <td>${chk(p.supportsCtcss === "yes")} รองรับ</td>
+        <td>${chk(p.supportsCtcss === "no")} ไม่รองรับ</td>
+      </tr>
+      <tr>
+        <td colspan="2">เป็นเครื่องที่รองรับการใช้งาน DTMF หรือไม่</td>
+        <td>
+          <div class="opt-line">${chk(p.dtmfSupport === "hardware")} รองรับด้วย Hardware</div>
+          <div class="opt-line">${chk(p.dtmfSupport === "software")} รองรับด้วย software</div>
+        </td>
+        <td>${chk(p.dtmfSupport === "no")} ไม่รองรับ</td>
+      </tr>
+      <tr><td colspan="4" class="sub-hdr">ข้อมูลสำหรับคำนวณกำลังส่ง</td></tr>
+      <tr>
+        <td colspan="4">${chk(p.sameTxRxAntenna)} ชนิดของสายอากาศ (ภาคส่งและภาครับ ต้นเดียวกันให้กรอกเฉพาะ ชนิดของสายอากาศ - ภาคส่ง)</td>
+      </tr>
+      <tr>
+        <td colspan="4" style="padding: 8px 10px;">
+          <div style="font-weight: 700;">ชนิดของสายอากาศ – ภาคส่ง (กรุณาทำเครื่องหมาย ✓ ในช่อง □)</div>
+          <div style="margin: 4px 0 6px 16px;">
+            <span style="margin-right: 24px;">${chk(p.txAntenna.pattern === "omni")} รอบตัว</span>
+            <span style="margin-right: 24px;">${chk(p.txAntenna.pattern === "semi_omni")} กึ่งรอบตัว</span>
+            <span>${chk(p.txAntenna.pattern === "directional")} ทิศทาง</span>
+          </div>
+          <div class="muted">อธิบายลักษณะสายอากาศเพิ่มเติม เช่น รุ่น บริษัทผู้ผลิต ลักษณะการติดตั้ง</div>
+          <div class="val" style="min-height: 36px; margin-top: 3px;">${escMultiline(p.txAntenna.description)}</div>
+        </td>
+      </tr>
+    </table>
+  </section>
+
+  <!-- ==================== PAGE 4 ==================== -->
+  <section class="page">
+    ${pageFooter("-๔-")}
+    <table class="form-table" style="margin-bottom: 14px;">
+      <tr>
+        <td style="width: 36%;">ทิศทางของสายอากาศ (องศา) โดยทิศเหนือคือ ๐ องศา</td>
+        <td colspan="3" class="val">${esc(p.txAntenna.azimuthDeg)}</td>
+      </tr>
+      <tr>
+        <td>อัตราขยายของสายอากาศ (dBd)</td>
+        <td colspan="3" class="val">${esc(p.txAntenna.gainDbd)}</td>
+      </tr>
+      <tr>
+        <td>ความสูงจากระดับพื้นดิน (เมตร)</td>
+        <td colspan="3" class="val">${esc(p.txAntenna.heightMeters)}</td>
+      </tr>
+      <tr>
+        <td>ชนิดของสายนำสัญญาณ</td>
+        <td style="width: 26%;" class="val">${esc(p.txAntenna.feedlineType)}</td>
+        <td style="width: 14%;">ความยาว</td>
+        <td style="width: 24%;" class="val">${esc(p.txAntenna.feedlineLength)}</td>
+      </tr>
+      <tr>
+        <td colspan="4" style="padding: 8px 10px;">
+          <div style="font-weight: 700;">ชนิดของสายอากาศ – ภาครับ (กรุณาทำเครื่องหมาย ✓ ในช่อง □)</div>
+          <div style="margin: 4px 0 6px 16px;">
+            <span style="margin-right: 24px;">${chk(rxAnt.pattern === "omni")} รอบตัว</span>
+            <span style="margin-right: 24px;">${chk(rxAnt.pattern === "semi_omni")} กึ่งรอบตัว</span>
+            <span>${chk(rxAnt.pattern === "directional")} ทิศทาง</span>
+          </div>
+          <div class="muted">อธิบายลักษณะสายอากาศเพิ่มเติม เช่น รุ่น บริษัทผู้ผลิต ลักษณะการติดตั้ง</div>
+          <div class="val" style="min-height: 34px; margin-top: 3px;">${escMultiline(rxAnt.description)}</div>
+        </td>
+      </tr>
+      <tr>
+        <td>ทิศทางของสายอากาศ (องศา) โดยทิศเหนือคือ ๐ องศา</td>
+        <td colspan="3" class="val">${esc(rxAnt.azimuthDeg)}</td>
+      </tr>
+      <tr>
+        <td>อัตราขยายของสายอากาศ (dBd)</td>
+        <td colspan="3" class="val">${esc(rxAnt.gainDbd)}</td>
+      </tr>
+      <tr>
+        <td>ความสูงจากระดับพื้นดิน (เมตร)</td>
+        <td colspan="3" class="val">${esc(rxAnt.heightMeters)}</td>
+      </tr>
+      <tr>
+        <td>ชนิดของสายนำสัญญาณ</td>
+        <td class="val">${esc(rxAnt.feedlineType)}</td>
+        <td>ความยาว</td>
+        <td class="val">${esc(rxAnt.feedlineLength)}</td>
+      </tr>
+    </table>
+
+    <table class="form-table">
+      <tr><td class="sec-hdr">ส่วนที่ ๖ ข้อมูล ผู้ประสานงานกรณีต้องการปิดการใช้งาน (Closedown)</td></tr>
+    </table>
+    ${renderCoordinatorTable("ผู้ประสานงานที่ ๑", p.coordinator1)}
+    ${renderCoordinatorTable("ผู้ประสานงานที่ ๒", p.coordinator2)}
+  </section>
+
+  <!-- ==================== PAGE 5 ==================== -->
+  <section class="page">
+    ${pageFooter("-๕-")}
+    <table class="form-table" style="margin-bottom: 18px;">
+      <tr><td class="sec-hdr">ส่วนที่ ๗ วิธีการใช้งานสถานีจากความถี่วิทยุด้วย DTMF</td></tr>
+      <tr>
+        <td style="padding: 12px; vertical-align: top; height: 125mm;">
+          <div class="muted" style="margin-bottom: 10px;">
+            (สถานีเชื่อมโยงผ่านโครงข่ายอื่นจำเป็นต้องมีวิธีการควบคุมและใช้งานสถานีจากความถี่วิทยุ ด้วย DTMF ซึ่งต้องแจ้งให้กับผู้ใช้งานทราบ ตัวอย่างที่ใช้งานกันโดยทั่วไป เช่น กด DTMF 0 เพื่อขอทราบสัญญาณเรียกขานและข้อมูลของสถานี, กด DTMF ตามด้วยหมายเลขของสถานีปลายทาง เป็นการเชื่อมต่อกับสถานีอื่น, กด DTMF # เพื่อถอนการเชื่อมต่อกับสถานีอื่น)
+          </div>
+          <div style="font-size: 14px; line-height: 1.75; white-space: pre-wrap;">${escMultiline(p.dtmfInstructions)}</div>
+        </td>
+      </tr>
+    </table>
+
+    <table class="form-table">
+      <tr><td class="sec-hdr">ส่วนที่ ๘ รับรองเอกสาร</td></tr>
+      <tr>
+        <td style="padding: 14px 16px;">
+          <p style="margin: 0 0 10px 0;">
+            ข้าพเจ้าเข้าใจและยินดีให้ความร่วมมือในการให้ข้อมูลเพิ่มเติม หากได้รับการร้องขอหรือการตรวจสอบการใช้งานความถี่ใกล้เคียง เพื่อการอนุญาตให้กับสถานีวิทยุสมัครเล่นอื่นๆ รวมถึงการร้องขอให้เปลี่ยนความถี่ในภายหลังที่ได้รับอนุญาต
+          </p>
+          <p style="margin: 0 0 18px 0;">
+            ขอรับรองว่าข้อมูลดังกล่าวข้างต้นและเอกสารประกอบการยื่นแบบคำขอนี้ เป็นความจริงทุกประการ
+          </p>
+          <div class="sig-block">
+            <div>ลงชื่อ ...........................................................................</div>
+            <div style="padding-left: 26px;">( <span class="val">${esc(p.applicantName)}</span> )</div>
+            <div>สัญญาณเรียกขาน &nbsp;&nbsp;<span class="val">${esc(p.applicantCallsign)}</span></div>
+            <div>วันที่ &nbsp;&nbsp;<span class="val">${esc(formatThaiBuddhistDate(p.submittedDateIso))}</span></div>
+          </div>
+        </td>
+      </tr>
+    </table>
+  </section>
+
+  <!-- ==================== PAGE 6 ==================== -->
+  <section class="page">
+    ${pageFooter("-๖-")}
+    <table class="form-table" style="margin-bottom: 18px;">
+      <tr><td colspan="2" class="sec-hdr">ส่วนที่ ๙ ส่วนของสมาคมวิทยุสมัครเล่น</td></tr>
+      <tr>
+        <td style="width: 34%;">สมาคมวิทยุสมัครเล่นที่รับเอกสาร</td>
+        <td class="val">${esc(a.associationName)}</td>
+      </tr>
+      <tr>
+        <td>ชื่อผู้รับเอกสาร (ตัวบรรจง)</td>
+        <td class="val">${esc(a.receiverName)}</td>
+      </tr>
+      <tr>
+        <td>ลายมือชื่อ</td>
+        <td style="height: 28px;"></td>
+      </tr>
+      <tr>
+        <td>วันที่รับเอกสาร</td>
+        <td class="val">${esc(a.receivedDate)}</td>
+      </tr>
+      <tr>
+        <td colspan="2" style="padding: 12px; vertical-align: top; height: 100mm;">
+          <div style="font-weight: 700; margin-bottom: 8px;">ความเห็น</div>
+          <div style="min-height: 55mm; line-height: 1.7;">${escMultiline(a.opinion)}</div>
+          <div class="sig-block" style="margin-top: 8px;">
+            <div>ลงชื่อ ...........................................................................</div>
+            <div style="padding-left: 24px;">( ${a.signerName ? `<span class="val">${esc(a.signerName)}</span>` : "....................................................................."} )</div>
+            <div>วันที่ &nbsp;&nbsp;${a.signedDate ? `<span class="val">${esc(a.signedDate)}</span>` : "............................................................"}</div>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <table class="form-table">
+      <tr><td class="sec-hdr">ส่วนที่ ๑๐ บันทึกข้อความ</td></tr>
+      <tr>
+        <td style="padding: 12px; vertical-align: top; height: 70mm; line-height: 1.7;">
+          ${escMultiline(a.memo)}
+        </td>
+      </tr>
+    </table>
+  </section>
+
+</body>
+</html>`;
+}
