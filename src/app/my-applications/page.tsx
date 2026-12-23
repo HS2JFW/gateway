@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, Download, FileCheck2, FileText, Plus } from "lucide-react";
 import { listApplicationsForUser } from "@/data/applications-repo";
 import { getCurrentSessionUser } from "@/data/session";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 import {
   APPLICATION_STATUS_LABELS,
   STATION_TYPE_LABELS,
@@ -58,6 +59,7 @@ export default async function MyApplicationsPage() {
             <Plus className="w-3.5 h-3.5" />
             <span>ยื่นแบบ AR-01 ใหม่</span>
           </Link>
+          <LogoutButton />
         </div>
       </header>
 
@@ -67,12 +69,7 @@ export default async function MyApplicationsPage() {
             เข้าสู่ระบบในชื่อ <strong>{user.name}</strong>{" "}
             {user.email && <span className="text-slate-500">({user.email})</span>}
           </div>
-          <form action="/api/auth/logout" method="POST">
-            <Link
-              href="/login"
-              className="text-slate-500 hover:text-rose-600 hidden"
-            />
-          </form>
+          <LogoutButton variant="link" />
         </div>
 
         {applications.length === 0 ? (

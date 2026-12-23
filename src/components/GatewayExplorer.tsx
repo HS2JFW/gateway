@@ -19,6 +19,7 @@ import type {
   GatewayFilters,
   GatewayStation,
 } from "@/domain/types";
+import { LogoutButton } from "./auth/LogoutButton";
 import { FilterBar } from "./FilterBar";
 import { GatewayMapCanvas } from "./GatewayMapCanvas";
 import { StationDetailDrawer } from "./StationDetailDrawer";
@@ -30,11 +31,13 @@ type ViewMode = "map" | "table" | "summary";
 interface GatewayExplorerProps {
   initialDataset: GatewayDataset;
   siteConfig: PublicSiteConfig;
+  currentUser?: { name: string; role: string } | null;
 }
 
 export function GatewayExplorer({
   initialDataset,
   siteConfig,
+  currentUser,
 }: GatewayExplorerProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("map");
   const [isDark, setIsDark] = useState(false);
@@ -305,13 +308,34 @@ export function GatewayExplorer({
             <span className="hidden sm:inline">ยื่นแบบ AR-01</span>
           </Link>
 
-          <Link
-            href="/login"
-            className="h-8 inline-flex items-center px-2.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-            title="เข้าสู่ระบบสำหรับผู้ขอ, สมาคมฯ และ กสทช."
-          >
-            เข้าสู่ระบบ
-          </Link>
+          {currentUser ? (
+            <>
+              <Link
+                href={
+                  currentUser.role === "applicant"
+                    ? "/my-applications"
+                    : "/admin"
+                }
+                className="h-8 inline-flex items-center px-2.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition max-w-[140px] truncate"
+                title={
+                  currentUser.role === "applicant"
+                    ? "คำขอ AR-01 ของฉัน"
+                    : "เข้าสู่หน้าจัดการระบบ"
+                }
+              >
+                <span className="truncate">{currentUser.name}</span>
+              </Link>
+              <LogoutButton />
+            </>
+          ) : (
+            <Link
+              href="/login"
+              className="h-8 inline-flex items-center px-2.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+              title="เข้าสู่ระบบสำหรับผู้ขอ, สมาคมฯ และ กสทช."
+            >
+              เข้าสู่ระบบ
+            </Link>
+          )}
 
           <button
             type="button"

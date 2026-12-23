@@ -28,6 +28,7 @@ import {
   type StationTypeOption,
 } from "@/domain/ar01-types";
 import { latLngToMaidenhead } from "@/domain/maidenhead";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 import { LocationPickerMap } from "./LocationPickerMap";
 import { ThaiAddressFields } from "./ThaiAddressFields";
 
@@ -355,12 +356,15 @@ export function Ar01FormWizard({
                   <span className="text-slate-500">({initialUser.email})</span>
                 )}
               </span>
-              <Link
-                href="/my-applications"
-                className="text-blue-600 dark:text-blue-400 font-medium hover:underline"
-              >
-                ดูสถานะคำขอของฉัน →
-              </Link>
+              <div className="flex items-center gap-3">
+                <Link
+                  href="/my-applications"
+                  className="text-blue-600 dark:text-blue-400 font-medium hover:underline"
+                >
+                  ดูสถานะคำขอของฉัน →
+                </Link>
+                <LogoutButton variant="link" />
+              </div>
             </>
           ) : (
             <>
