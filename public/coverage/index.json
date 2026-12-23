@@ -1,0 +1,13 @@
+{
+  "HS9SIC": {
+    "imageUrl": "/coverage/HS9SIC.png",
+    "bounds": {
+      "north": 10.2547,
+      "south": 4.858774,
+      "east": 102.3511,
+      "west": 96.90788
+    },
+    "title": "Coverage of HS9SIC AllStarLink 145.7500 MHz",
+    "description": "145.750 MHz | 44.67 W ERPI | 167.04 dB System Gain"
+  }
+}

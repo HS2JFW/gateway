@@ -1,0 +1,36 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* MapLibre popup & attribution tweaks for clean light/dark UI */
+.maplibregl-ctrl-attrib {
+  font-size: 11px !important;
+}
+
+.dark .maplibregl-ctrl-group {
+  background-color: #1e293b;
+  border-color: #334155;
+}
+
+.dark .maplibregl-ctrl-group button {
+  filter: invert(0.9);
+}
+
+.dark .maplibregl-ctrl-attrib {
+  background-color: rgba(15, 23, 42, 0.8) !important;
+  color: #cbd5e1 !important;
+}
+
+.dark .maplibregl-ctrl-attrib a {
+  color: #93c5fd !important;
+}

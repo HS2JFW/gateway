@@ -1,0 +1,376 @@
+"use client";
+
+import { useState } from "react";
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  ExternalLink,
+  MapPin,
+  Radio,
+  Share2,
+  User,
+  X,
+  Calendar,
+  Compass,
+  Radar,
+} from "lucide-react";
+import { getNetworkColor, getStatusBadgeClass } from "@/domain/colors";
+import type { GatewayStation } from "@/domain/types";
+
+interface StationDetailDrawerProps {
+  station: GatewayStation | null;
+  distanceKm: number | null;
+  showCoverage: boolean;
+  coverageOpacity: number;
+  onToggleCoverage: (show: boolean) => void;
+  onChangeCoverageOpacity: (opacity: number) => void;
+  onClose: () => void;
+}
+
+export function StationDetailDrawer({
+  station,
+  distanceKm,
+  showCoverage,
+  coverageOpacity,
+  onToggleCoverage,
+  onChangeCoverageOpacity,
+  onClose,
+}: StationDetailDrawerProps) {
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  if (!station) return null;
+
+  const networkColor = getNetworkColor(station.linkedNetwork);
+  const statusBadge = getStatusBadgeClass(station.status);
+
+  const copyToClipboard = async (value: string, fieldName: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(fieldName);
+      setTimeout(() => setCopiedField(null), 1800);
+    } catch {
+      // ignore clipboard errors in restricted contexts
+    }
+  };
+
+  const handleShare = () => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("station", station.id);
+    copyToClipboard(url.toString(), "share");
+  };
+
+  const googleMapsUrl =
+    station.latitude !== null && station.longitude !== null
+      ? `https://www.google.com/maps/search/?api=1&query=${station.latitude},${station.longitude}`
+      : null;
+
+  return (
+    <aside
+      aria-label={`รายละเอียดสถานี ${station.callsign}`}
+      className="fixed inset-x-0 bottom-0 z-30 max-h-[82vh] md:inset-y-0 md:left-auto md:right-0 md:top-14 md:max-h-none md:w-[400px] bg-white dark:bg-slate-900 border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col rounded-t-2xl md:rounded-none"
+    >
+      {/* Mobile drag handle */}
+      <div className="md:hidden flex justify-center pt-2 pb-1">
+        <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
+      </div>
+
+      {/* Header */}
+      <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="font-mono text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              {station.callsign}
+            </h2>
+            <span
+              className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full border ${statusBadge}`}
+            >
+              {station.status}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full border ${networkColor.badgeClass}`}
+            >
+              <span
+                className="w-2 h-2 rounded-full"
+                style={{ backgroundColor: networkColor.hex }}
+              />
+              {station.linkedNetwork}
+            </span>
+            <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              {station.signalMode}
+            </span>
+            <span className="inline-flex items-center px-2 py-0.5 text-xs font-mono font-medium rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+              {station.band}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          aria-label="ปิดแผงรายละเอียด"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        {/* Data quality warnings if any */}
+        {station.qualityIssues.length > 0 && (
+          <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 p-3 space-y-1">
+            {station.qualityIssues.map((issue) => (
+              <div
+                key={issue.code}
+                className="flex items-start gap-2 text-xs text-amber-800 dark:text-amber-200"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                <span>{issue.message}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* RF Coverage Overlay Controls (Radio Mobile) */}
+        {station.coverageOverlay && (
+          <div className="rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-900 dark:text-blue-200">
+                <Radar className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <span>RF Coverage Map</span>
+              </div>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer text-xs text-blue-800 dark:text-blue-200">
+                <input
+                  type="checkbox"
+                  checked={showCoverage}
+                  onChange={(e) => onToggleCoverage(e.target.checked)}
+                  className="rounded border-blue-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span>แสดงบนแผนที่</span>
+              </label>
+            </div>
+
+            {station.coverageOverlay.description && (
+              <div className="font-mono text-[11px] text-blue-800/90 dark:text-blue-300/90">
+                {station.coverageOverlay.description}
+              </div>
+            )}
+
+            {showCoverage && (
+              <div className="flex items-center gap-2.5 pt-1">
+                <span className="text-[11px] text-blue-700 dark:text-blue-300 shrink-0">
+                  ความโปร่งใส
+                </span>
+                <input
+                  type="range"
+                  min={0.15}
+                  max={1}
+                  step={0.05}
+                  value={coverageOpacity}
+                  onChange={(e) =>
+                    onChangeCoverageOpacity(Number(e.target.value))
+                  }
+                  className="flex-1 accent-blue-600 h-1.5 cursor-pointer"
+                />
+                <span className="font-mono text-[11px] text-blue-800 dark:text-blue-200 w-9 text-right">
+                  {Math.round(coverageOpacity * 100)}%
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Primary Radio Parameters */}
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                <Radio className="w-3.5 h-3.5" />
+                Channel &amp; Frequency
+              </div>
+              <div className="mt-0.5 font-mono text-lg font-semibold text-slate-900 dark:text-white">
+                {station.frequencyDisplay}
+              </div>
+              {station.channelCode && (
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  ช่องสัญญาณ: <span className="font-mono font-medium">{station.channelCode}</span>
+                </div>
+              )}
+            </div>
+            {station.frequencyMhz !== null && (
+              <button
+                type="button"
+                onClick={() =>
+                  copyToClipboard(station.frequencyMhz!.toFixed(4), "freq")
+                }
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
+              >
+                {copiedField === "freq" ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>คัดลอกแล้ว</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy ความถี่</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                CTCSS Tone
+              </div>
+              <div className="mt-0.5 font-mono text-base font-medium text-slate-900 dark:text-white">
+                {station.ctcssRaw}
+              </div>
+            </div>
+            {station.ctcssCopyValue && (
+              <button
+                type="button"
+                onClick={() =>
+                  copyToClipboard(station.ctcssCopyValue!, "ctcss")
+                }
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
+              >
+                {copiedField === "ctcss" ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>คัดลอกแล้ว</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy โทน</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Location & Keeper Info */}
+        <div className="space-y-2.5 text-sm">
+          <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <User className="w-4 h-4" /> Keeper (ผู้ควบคุมสถานี)
+            </span>
+            <span className="font-mono font-semibold text-slate-900 dark:text-white">
+              {station.keeper}
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <MapPin className="w-4 h-4" /> จังหวัด / ภูมิภาค
+            </span>
+            <span className="text-right font-medium text-slate-900 dark:text-white">
+              {station.province}
+              <span className="block text-xs text-slate-500 dark:text-slate-400 font-normal">
+                {station.region}
+              </span>
+            </span>
+          </div>
+
+          {distanceKm !== null && (
+            <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <Compass className="w-4 h-4" /> ระยะทางจากคุณ
+              </span>
+              <span className="font-mono font-semibold text-sky-600 dark:text-sky-400">
+                {distanceKm.toFixed(1)} กม.
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <span className="text-slate-500 dark:text-slate-400">
+              Grid Locator
+            </span>
+            <span className="font-mono font-medium text-slate-900 dark:text-white">
+              {station.locator}
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <span className="text-slate-500 dark:text-slate-400">
+              พิกัด (Lat, Long)
+            </span>
+            <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
+              {station.latitude !== null && station.longitude !== null
+                ? `${station.latitude.toFixed(5)}, ${station.longitude.toFixed(5)}`
+                : "ไม่มีพิกัด"}
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <span className="text-slate-500 dark:text-slate-400 shrink-0">
+              Coverage Area
+            </span>
+            <span className="text-right text-slate-800 dark:text-slate-200">
+              {station.coverageArea}
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+            <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <Calendar className="w-4 h-4" /> วันที่อนุญาต
+            </span>
+            <span className="text-slate-800 dark:text-slate-200">
+              {station.licensedDateRaw}
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-2 py-1.5">
+            <span className="text-slate-500 dark:text-slate-400">
+              วันหมดอายุใบอนุญาต
+            </span>
+            <span className="text-slate-800 dark:text-slate-200">
+              {station.licenseExpireDateRaw}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer Actions */}
+      <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 flex items-center gap-2">
+        {googleMapsUrl && (
+          <a
+            href={googleMapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition"
+          >
+            <ExternalLink className="w-4 h-4" />
+            <span>นำทาง Google Maps</span>
+          </a>
+        )}
+        <button
+          type="button"
+          onClick={handleShare}
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+        >
+          {copiedField === "share" ? (
+            <>
+              <Check className="w-4 h-4 text-emerald-600" />
+              <span>คัดลอกลิงก์แล้ว</span>
+            </>
+          ) : (
+            <>
+              <Share2 className="w-4 h-4" />
+              <span>แชร์</span>
+            </>
+          )}
+        </button>
+      </div>
+    </aside>
+  );
+}

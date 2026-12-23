@@ -1,0 +1,94 @@
+export type CoordinateSource = "sheet" | "locator_fallback" | "missing";
+
+export type StationBand = "VHF" | "UHF" | "Other";
+
+export type ThailandRegion =
+  | "ภาคเหนือ"
+  | "ภาคกลาง"
+  | "ภาคตะวันออกเฉียงเหนือ"
+  | "ภาคตะวันออก"
+  | "ภาคตะวันตก"
+  | "ภาคใต้"
+  | "ไม่ระบุภูมิภาค";
+
+export type DataQualityCode =
+  | "missing_coordinates"
+  | "locator_fallback"
+  | "coordinate_locator_mismatch";
+
+export interface CoverageOverlay {
+  imageUrl: string;
+  bounds: {
+    north: number;
+    south: number;
+    east: number;
+    west: number;
+  };
+  title?: string;
+  description?: string;
+}
+
+export interface DataQualityIssue {
+  code: DataQualityCode;
+  message: string;
+  distanceKm?: number;
+}
+
+export interface GatewayStation {
+  id: string;
+  rowNumber: number;
+  callsign: string;
+  keeper: string;
+  province: string;
+  region: ThailandRegion;
+
+  channelRaw: string;
+  channelCode: string | null;
+  frequencyMhz: number | null;
+  frequencyDisplay: string;
+  band: StationBand;
+
+  ctcssRaw: string;
+  ctcssCopyValue: string | null;
+
+  modeRaw: string;
+  signalMode: string;
+  linkedNetwork: string;
+
+  status: string;
+
+  locator: string;
+  latitude: number | null;
+  longitude: number | null;
+  coordinateSource: CoordinateSource;
+  locatorLatitude: number | null;
+  locatorLongitude: number | null;
+
+  licensedDateRaw: string;
+  licensedDateIso: string | null;
+  licenseExpireDateRaw: string;
+  licenseExpireDateIso: string | null;
+
+  coverageArea: string;
+  coverageOverlay: CoverageOverlay | null;
+
+  qualityIssues: DataQualityIssue[];
+}
+
+export interface GatewayDataset {
+  stations: GatewayStation[];
+  source: "google_sheets" | "mock";
+  fetchedAt: string;
+  isStale: boolean;
+  warning?: string;
+}
+
+export interface GatewayFilters {
+  search: string;
+  province: string;
+  region: string;
+  linkedNetwork: string;
+  band: string;
+  status: string;
+  onlyIssues: boolean;
+}
