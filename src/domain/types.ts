@@ -1,4 +1,20 @@
+import type { ApplicationStatus } from "./ar01-types";
+
 export type CoordinateSource = "sheet" | "locator_fallback" | "missing";
+
+export interface StationApplicationSummary {
+  referenceCode: string;
+  status: ApplicationStatus;
+  associationName: string;
+  associationSignedDate: string;
+  licenseNumber: string;
+  licensedCallsign: string;
+  assignedFrequency: string;
+  ctcssTone: string;
+  licensedDate: string;
+  licenseExpireDate: string;
+  isPendingLicense: boolean;
+}
 
 export type StationBand = "VHF" | "UHF" | "Other";
 
@@ -71,6 +87,8 @@ export interface GatewayStation {
 
   coverageArea: string;
   coverageOverlay: CoverageOverlay | null;
+
+  application?: StationApplicationSummary | null;
 
   qualityIssues: DataQualityIssue[];
 }

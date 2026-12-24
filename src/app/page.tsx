@@ -1,19 +1,28 @@
+import { listStationApplications } from "@/data/applications-repo";
 import { getPublicSiteConfig } from "@/data/config-store";
 import { getCurrentSessionUser } from "@/data/session";
 import { getGatewayDataset } from "@/data/sheets-repository";
+import { mergeApplicationsIntoStations } from "@/domain/ar01-map-merge";
 import { GatewayExplorer } from "@/components/GatewayExplorer";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [dataset, siteConfig, sessionUser] = await Promise.all([
+  const [dataset, siteConfig, sessionUser, applications] = await Promise.all([
     getGatewayDataset(),
     Promise.resolve(getPublicSiteConfig()),
     getCurrentSessionUser(),
+    Promise.resolve(listStationApplications()),
   ]);
+
+  const mergedDataset = {
+    ...dataset,
+    stations: mergeApplicationsIntoStations(dataset.stations, applications),
+  };
+
   return (
     <GatewayExplorer
-      initialDataset={dataset}
+      initialDataset={mergedDataset}
       siteConfig={siteConfig}
       currentUser={
         sessionUser

@@ -111,9 +111,12 @@ function stationsToGeoJson(
           id: s.id,
           callsign: s.callsign,
           linkedNetwork: s.linkedNetwork,
-          color: getNetworkColor(s.linkedNetwork, networkColors).hex,
+          color: s.application?.isPendingLicense
+            ? "#f97316"
+            : getNetworkColor(s.linkedNetwork, networkColors).hex,
           selected: s.id === selectedId ? 1 : 0,
           isFallback: s.coordinateSource === "locator_fallback" ? 1 : 0,
+          isPendingApp: s.application?.isPendingLicense ? 1 : 0,
         },
       })),
   };
@@ -156,14 +159,22 @@ export function GatewayMapCanvas({
   const geojsonRef = useRef(geojson);
   geojsonRef.current = geojson;
 
-  // Unique linked networks in current view for legend
-  const legendNetworks = useMemo(() => {
+  // Unique linked networks in current view for legend + count of pending AR-01 applications
+  const { legendNetworks, pendingAppCount } = useMemo(() => {
     const counts = new Map<string, number>();
+    let pending = 0;
     for (const s of stations) {
       if (s.latitude === null || s.longitude === null) continue;
-      counts.set(s.linkedNetwork, (counts.get(s.linkedNetwork) ?? 0) + 1);
+      if (s.application?.isPendingLicense) {
+        pending++;
+      } else {
+        counts.set(s.linkedNetwork, (counts.get(s.linkedNetwork) ?? 0) + 1);
+      }
     }
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+    return {
+      legendNetworks: Array.from(counts.entries()).sort((a, b) => b[1] - a[1]),
+      pendingAppCount: pending,
+    };
   }, [stations]);
 
   const syncCoverageLayer = (map: maplibregl.Map) => {
@@ -520,12 +531,24 @@ export function GatewayMapCanvas({
       </div>
 
       {/* Linked Network Color Legend */}
-      {legendNetworks.length > 0 && (
+      {(legendNetworks.length > 0 || pendingAppCount > 0) && (
         <div className="absolute bottom-6 left-3 z-10 max-w-[260px] rounded-xl shadow-md bg-white/92 dark:bg-slate-900/92 backdrop-blur-sm border border-slate-200/90 dark:border-slate-700/90 px-3 py-2.5 hidden sm:block">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
             Linked Network
           </div>
           <div className="flex flex-wrap gap-x-3 gap-y-1">
+            {pendingAppCount > 0 && (
+              <div className="flex items-center gap-1.5 text-xs font-medium text-orange-700 dark:text-orange-300 w-full pb-1 mb-0.5 border-b border-slate-200/80 dark:border-slate-700/80">
+                <span
+                  className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/80 shadow-xs"
+                  style={{ backgroundColor: "#f97316" }}
+                />
+                <span className="truncate">อยู่ระหว่างขออนุญาต (AR-01)</span>
+                <span className="text-[11px] text-orange-500">
+                  ({pendingAppCount})
+                </span>
+              </div>
+            )}
             {legendNetworks.slice(0, 8).map(([network, count]) => {
               const color = getNetworkColor(network, networkColors);
               return (

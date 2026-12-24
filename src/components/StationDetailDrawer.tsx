@@ -1,20 +1,25 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   Check,
   Copy,
   ExternalLink,
+  FileCheck2,
   MapPin,
   Radio,
   Share2,
+  ShieldCheck,
   User,
   X,
   Calendar,
   Compass,
   Radar,
 } from "lucide-react";
+import { ApprovalProgressBar } from "@/components/workflow/ApprovalProgressBar";
+import { APPLICATION_STATUS_LABELS } from "@/domain/ar01-types";
 import { getNetworkColor, getStatusBadgeClass } from "@/domain/colors";
 import type { GatewayStation } from "@/domain/types";
 
@@ -73,7 +78,7 @@ export function StationDetailDrawer({
   return (
     <aside
       aria-label={`รายละเอียดสถานี ${station.callsign}`}
-      className="fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] md:inset-y-0 md:left-auto md:right-0 md:top-14 md:max-h-none md:w-[400px] bg-white dark:bg-slate-900 border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col rounded-t-3xl md:rounded-none"
+      className="fixed inset-x-0 bottom-0 z-40 max-h-[85dvh] md:inset-y-0 md:left-auto md:right-0 md:top-0 md:max-h-none md:w-[400px] bg-white dark:bg-slate-900 border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col rounded-t-3xl md:rounded-none"
     >
       {/* Mobile drag handle */}
       <div className="md:hidden flex justify-center pt-2 pb-1">
@@ -183,6 +188,107 @@ export function StationDetailDrawer({
                 <span className="font-mono text-[11px] text-blue-800 dark:text-blue-200 w-9 text-right">
                   {Math.round(coverageOpacity * 100)}%
                 </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* AR-01 Application Progress & NBTC License Info */}
+        {station.application && (
+          <div
+            className={`rounded-xl border p-3.5 space-y-3 ${
+              station.application.isPendingLicense
+                ? "bg-orange-50/70 dark:bg-orange-950/30 border-orange-200 dark:border-orange-900"
+                : "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                {station.application.isPendingLicense ? (
+                  <FileCheck2 className="w-4 h-4 text-orange-600" />
+                ) : (
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                )}
+                <span>
+                  {station.application.isPendingLicense
+                    ? "ขั้นตอนการขออนุญาต (แบบ AR-01)"
+                    : "ข้อมูลการอนุญาตจาก กสทช. (AR-01)"}
+                </span>
+              </div>
+              <Link
+                href={`/verify/${encodeURIComponent(station.application.referenceCode)}`}
+                className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+              >
+                <span>ตรวจสอบเอกสาร</span>
+                <ExternalLink className="w-3 h-3" />
+              </Link>
+            </div>
+
+            <ApprovalProgressBar status={station.application.status} compact />
+
+            <div className="space-y-1 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500">เลขที่คำขอ:</span>
+                <span className="font-mono font-semibold">
+                  {station.application.referenceCode}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-500">สถานะปัจจุบัน:</span>
+                <span className="font-semibold">
+                  {APPLICATION_STATUS_LABELS[station.application.status]}
+                </span>
+              </div>
+              {station.application.associationName && (
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-slate-500 shrink-0">สมาคมฯ รับรอง:</span>
+                  <span className="text-right font-medium">
+                    {station.application.associationName}
+                    {station.application.associationSignedDate
+                      ? ` (${station.application.associationSignedDate})`
+                      : ""}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {station.application.status === "license_issued" && (
+              <div className="pt-2 border-t border-emerald-200/80 dark:border-emerald-800/80 space-y-1 text-xs">
+                <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                  รายละเอียดหนังสืออนุญาต กสทช.
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">เลขที่ใบอนุญาต:</span>
+                  <span className="font-mono font-bold">
+                    {station.application.licenseNumber || "-"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">ความถี่ที่ได้รับอนุญาต:</span>
+                  <span className="font-mono font-semibold">
+                    {station.application.assignedFrequency || "-"}
+                  </span>
+                </div>
+                {station.application.ctcssTone && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500">CTCSS Tone:</span>
+                    <span className="font-mono font-semibold">
+                      {station.application.ctcssTone}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">วันที่ออกใบอนุญาต:</span>
+                  <span className="font-medium">
+                    {station.application.licensedDate || "-"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500">วันหมดอายุ:</span>
+                  <span className="font-medium">
+                    {station.application.licenseExpireDate || "-"}
+                  </span>
+                </div>
               </div>
             )}
           </div>

@@ -20,6 +20,7 @@ import {
 import { generateAr01Pdf } from "@/domain/ar01-pdf";
 import { computeApplicationIntegrityHash } from "@/domain/ar01-integrity";
 import { renderAr01Html } from "@/domain/ar01-html";
+import { mergeApplicationsIntoStations } from "@/domain/ar01-map-merge";
 import { AR01_FREQUENCY_OPTIONS } from "@/domain/ar01-frequencies";
 import {
   canApplicantEditApplication,
@@ -279,5 +280,30 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     expect(revised.payload.txPowerWatts).toBe("5");
     expect(revised.payload.stationProvince).toBe("ชลบุรี");
     expect(revised.association.opinion).toBe("เห็นควรอนุญาต");
+
+    // Verify AR-01 map merge: association_approved shows on map, respects PDPA consent, and enriches on license_issued
+    const mergedPending = mergeApplicationsIntoStations([], [revised]);
+    expect(mergedPending).toHaveLength(1);
+    expect(mergedPending[0].callsign).toBe("HS2JFW");
+    expect(mergedPending[0].latitude).toBeCloseTo(13.2855, 3);
+    expect(mergedPending[0].application?.isPendingLicense).toBe(true);
+
+    const hiddenLocationApp = {
+      ...revised,
+      referenceCode: "AR01-2569-9999-HIDE",
+      payload: {
+        ...revised.payload,
+        applicantCallsign: "E27HIDE",
+        locationConsent: "disagree" as const,
+      },
+    };
+    const mergedWithHidden = mergeApplicationsIntoStations([], [hiddenLocationApp]);
+    expect(mergedWithHidden).toHaveLength(1);
+    expect(mergedWithHidden[0].latitude).toBeNull();
+    expect(mergedWithHidden[0].longitude).toBeNull();
+
+    // Deduplicate when already present in Google Sheet
+    const deduped = mergeApplicationsIntoStations(mergedPending, [revised]);
+    expect(deduped).toHaveLength(1);
   });
 });

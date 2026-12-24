@@ -139,14 +139,16 @@ export function getStatusBadgeClass(status: string): string {
     normalized.includes("operation") ||
     normalized.includes("active") ||
     normalized.includes("on-air") ||
-    normalized.includes("ปกติ")
+    normalized.includes("ปกติ") ||
+    normalized.includes("ได้รับใบอนุญาต")
   ) {
     return "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800";
   }
   if (
     normalized.includes("test") ||
     normalized.includes("maintenance") ||
-    normalized.includes("ปรับปรุง")
+    normalized.includes("ปรับปรุง") ||
+    normalized.includes("อยู่ระหว่างขออนุญาต")
   ) {
     return "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800";
   }
