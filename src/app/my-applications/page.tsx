@@ -33,43 +33,9 @@ export default async function MyApplicationsPage() {
 
   return (
     <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Desktop Top Bar ONLY (hidden on mobile < md) */}
-      <header className="hidden md:flex bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 h-14 items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>แผนที่</span>
-          </Link>
-          <span className="text-slate-300 dark:text-slate-700">|</span>
-          <h1 className="text-sm sm:text-base font-bold">คำขอ AR-01 ของฉัน</h1>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {user.role !== "applicant" && (
-            <Link
-              href="/admin"
-              className="h-8 inline-flex items-center px-3 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              เข้าสู่หน้าเจ้าหน้าที่ ({user.role})
-            </Link>
-          )}
-          <Link
-            href="/apply"
-            className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>ยื่นแบบ AR-01 ใหม่</span>
-          </Link>
-          <LogoutButton />
-        </div>
-      </header>
-
-      <main className="max-w-4xl w-full mx-auto px-3 sm:px-4 py-4 md:py-6 space-y-4">
-        {/* Mobile Headerless Row: 3-line Hamburger + Title + New AR-01 */}
-        <div className="md:hidden flex items-center justify-between gap-2 min-w-0">
+      <main className="max-w-4xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-5 space-y-4">
+        {/* Unified Headerless Row: 3-line Hamburger + Title + New AR-01 */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <MobileHamburgerMenu
               currentUser={{ name: user.name, role: user.role }}

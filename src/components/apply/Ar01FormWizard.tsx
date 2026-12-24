@@ -318,39 +318,9 @@ export function Ar01FormWizard({
 
   return (
     <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24 sm:pb-12">
-      {/* Desktop Top Bar ONLY (hidden on mobile < md) */}
-      <header className="hidden md:flex sticky top-0 z-20 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 h-14 items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>แผนที่</span>
-          </Link>
-          <span className="text-slate-300 dark:text-slate-700">|</span>
-          <div className="flex items-center gap-2 min-w-0">
-            <Radio className="w-4 h-4 text-blue-600 shrink-0" />
-            <h1 className="text-sm sm:text-base font-bold truncate">
-              ยื่นคำขอตั้งสถานีเชื่อมโยงโครงข่ายอื่น (แบบ AR-01)
-            </h1>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleResetDraft}
-          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-600 transition shrink-0"
-          title="ล้างข้อมูลร่างที่กรอกค้างไว้"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">ล้างร่าง</span>
-        </button>
-      </header>
-
-      <div className="max-w-3xl w-full mx-auto px-3 sm:px-4 pt-3 md:pt-6 space-y-4 sm:space-y-5">
-        {/* Mobile Headerless Row: 3-line Hamburger + Compact Title + Reset */}
-        <div className="md:hidden flex items-center justify-between gap-2 min-w-0">
+      <div className="max-w-3xl w-full mx-auto px-3 sm:px-4 pt-3 sm:pt-5 space-y-4 sm:space-y-5">
+        {/* Unified Headerless Row: 3-line Hamburger + Compact Title + Reset */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <MobileHamburgerMenu
               currentUser={initialUser}

@@ -34,14 +34,14 @@ export function MobileHamburgerMenu({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="md:hidden h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-sm text-slate-700 dark:text-slate-200 shrink-0"
+        className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition shrink-0"
         aria-label="เปิดเมนู"
       >
         <Menu className="w-5 h-5" />
       </button>
 
       {open && (
-        <div className="md:hidden fixed inset-0 z-50 flex">
+        <div className="fixed inset-0 z-50 flex">
           <div
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
             onClick={() => setOpen(false)}

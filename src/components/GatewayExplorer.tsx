@@ -287,110 +287,11 @@ export function GatewayExplorer({
     if (openMap) setViewMode("map");
   };
 
-  const accountHref = currentUser
-    ? currentUser.role === "applicant"
-      ? "/my-applications"
-      : "/admin"
-    : "/login";
-
   const selectClass =
     "w-full h-11 sm:h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-base sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
   return (
     <div className="h-[100dvh] w-full max-w-full flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
-      {/* Desktop Top Bar ONLY (hidden on mobile < md so map is 100% full-bleed) */}
-      <header className="hidden md:flex h-14 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 px-5 items-center justify-between gap-3 z-30">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-            <Radio className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
-              {siteConfig.site.title}
-            </h1>
-            {siteConfig.site.subtitle && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden md:block">
-                {siteConfig.site.subtitle}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Desktop View Mode Switcher */}
-        <nav
-          aria-label="มุมมองข้อมูล"
-          className="hidden md:flex items-center rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1"
-        >
-          {(
-            [
-              ["map", "แผนที่", MapIcon],
-              ["table", "ตารางรายชื่อ", Table2],
-              ["summary", "สรุปภาพรวม", BarChart3],
-            ] as const
-          ).map(([mode, label, Icon]) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setViewMode(mode)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                viewMode === mode
-                  ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs"
-                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </nav>
-
-        {/* Right Actions */}
-        <div className="flex items-center gap-2">
-          <Link
-            href="/apply"
-            className="hidden sm:inline-flex h-9 items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>ยื่นแบบ AR-01</span>
-          </Link>
-
-          {currentUser ? (
-            <div className="hidden sm:flex items-center gap-1.5">
-              <Link
-                href={accountHref}
-                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition max-w-[150px]"
-              >
-                <User className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <span className="truncate">{currentUser.name}</span>
-              </Link>
-              <LogoutButton className="h-9 rounded-xl" />
-            </div>
-          ) : (
-            <Link
-              href="/login"
-              className="hidden sm:inline-flex h-9 items-center gap-1.5 px-3 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>เข้าสู่ระบบ</span>
-            </Link>
-          )}
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="h-9 w-9 inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-            aria-label={isDark ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}
-            title={isDark ? "โหมดสว่าง" : "โหมดมืด (Night / Shack)"}
-          >
-            {isDark ? (
-              <Sun className="w-4 h-4 text-amber-400" />
-            ) : (
-              <Moon className="w-4 h-4" />
-            )}
-          </button>
-        </div>
-      </header>
-
       {/* Optional Warning Banner */}
       {(initialDataset.warning || geoError) && (
         <div className="shrink-0 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-900 px-4 py-1.5 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2 z-20">
@@ -412,11 +313,11 @@ export function GatewayExplorer({
           }
         >
           <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 min-w-0">
-            {/* Mobile 3-line Hamburger Menu Button (replaces Top & Bottom bars on < md) */}
+            {/* Unified 3-line Hamburger Menu Button (all screen sizes) */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-md text-slate-700 dark:text-slate-200 shrink-0"
+              className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-md text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition shrink-0"
               aria-label="เปิดเมนู"
             >
               <Menu className="w-5 h-5" />
@@ -798,9 +699,9 @@ export function GatewayExplorer({
         />
       </main>
 
-      {/* Mobile Slide-over Hamburger Menu Drawer (< md) */}
+      {/* Unified Slide-over Hamburger Menu Drawer (Desktop & Mobile) */}
       {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex">
+        <div className="fixed inset-0 z-50 flex">
           <div
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
