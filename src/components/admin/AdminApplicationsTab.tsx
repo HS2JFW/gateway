@@ -18,10 +18,18 @@ import { FrequencyCoordinationCard } from "@/components/rf/FrequencyCoordination
 import { PropagationPreviewCard } from "@/components/rf/PropagationPreviewCard";
 import { ApprovalProgressBar } from "@/components/workflow/ApprovalProgressBar";
 import {
+  AR01_ANALOG_FREQUENCIES,
+  AR01_DIGITAL_FREQUENCIES,
+  AR01_FREQUENCY_OPTIONS,
+} from "@/domain/ar01-frequencies";
+import {
   APPLICATION_REASON_LABELS,
   APPLICATION_STATUS_LABELS,
   STATION_TYPE_LABELS,
   applicationsToCsv,
+  computeLicenseExpiryIso,
+  formatThaiBuddhistDate,
+  toDateInputValue,
   type ApplicationEvent,
   type ApplicationStatus,
   type StationApplicationRecord,
@@ -713,8 +721,8 @@ export function AdminApplicationsTab({
                         วันที่รับเอกสาร
                       </label>
                       <input
-                        type="text"
-                        value={selected.association.receivedDate}
+                        type="date"
+                        value={toDateInputValue(selected.association.receivedDate)}
                         onChange={(e) =>
                           updateSelectedLocal((r) => ({
                             ...r,
@@ -724,9 +732,13 @@ export function AdminApplicationsTab({
                             },
                           }))
                         }
-                        placeholder="เช่น 23 ธันวาคม 2569"
                         className={inputClass}
                       />
+                      {selected.association.receivedDate && (
+                        <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          พ.ศ.: {formatThaiBuddhistDate(selected.association.receivedDate)}
+                        </div>
+                      )}
                     </div>
                     <div>
                       <label className="block text-[11px] text-slate-500 mb-1">
@@ -752,8 +764,8 @@ export function AdminApplicationsTab({
                         วันที่ลงนาม
                       </label>
                       <input
-                        type="text"
-                        value={selected.association.signedDate}
+                        type="date"
+                        value={toDateInputValue(selected.association.signedDate)}
                         onChange={(e) =>
                           updateSelectedLocal((r) => ({
                             ...r,
@@ -763,9 +775,13 @@ export function AdminApplicationsTab({
                             },
                           }))
                         }
-                        placeholder="เช่น 23 ธันวาคม 2569"
                         className={inputClass}
                       />
+                      {selected.association.signedDate && (
+                        <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          พ.ศ.: {formatThaiBuddhistDate(selected.association.signedDate)}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -874,12 +890,35 @@ export function AdminApplicationsTab({
                       <label className="block text-[11px] text-slate-500 mb-1">
                         ความถี่ / ช่องสัญญาณที่ได้รับอนุญาต
                       </label>
-                      <input
-                        type="text"
+                      <select
                         value={licFreq}
                         onChange={(e) => setLicFreq(e.target.value)}
                         className={`${inputClass} font-mono`}
-                      />
+                      >
+                        <option value="">-- เลือกความถี่ / ช่องสัญญาณ --</option>
+                        {licFreq &&
+                          !AR01_FREQUENCY_OPTIONS.some(
+                            (opt) => opt.value === licFreq,
+                          ) && (
+                            <option value={licFreq}>
+                              {licFreq} (ค่าเดิม)
+                            </option>
+                          )}
+                        <optgroup label="Digital (V74–V78, V84–V86)">
+                          {AR01_DIGITAL_FREQUENCIES.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.value}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Analog (V79–V83, V87–V89)">
+                          {AR01_ANALOG_FREQUENCIES.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.value}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
                     </div>
                     <div>
                       <label className="block text-[11px] text-slate-500 mb-1">
@@ -898,24 +937,38 @@ export function AdminApplicationsTab({
                         วันที่ออกใบอนุญาต
                       </label>
                       <input
-                        type="text"
-                        value={licDate}
-                        onChange={(e) => setLicDate(e.target.value)}
-                        placeholder="เช่น 23 ธันวาคม 2569"
+                        type="date"
+                        value={toDateInputValue(licDate)}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          setLicDate(next);
+                          if (next && !licExpire) {
+                            setLicExpire(computeLicenseExpiryIso(next, 2));
+                          }
+                        }}
                         className={inputClass}
                       />
+                      {licDate && (
+                        <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          พ.ศ.: {formatThaiBuddhistDate(licDate)}
+                        </div>
+                      )}
                     </div>
                     <div>
                       <label className="block text-[11px] text-slate-500 mb-1">
-                        วันหมดอายุใบอนุญาต
+                        วันหมดอายุใบอนุญาต (อายุ 2 ปี)
                       </label>
                       <input
-                        type="text"
-                        value={licExpire}
+                        type="date"
+                        value={toDateInputValue(licExpire)}
                         onChange={(e) => setLicExpire(e.target.value)}
-                        placeholder="เช่น 22 ธันวาคม 2574"
                         className={inputClass}
                       />
+                      {licExpire && (
+                        <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          พ.ศ.: {formatThaiBuddhistDate(licExpire)}
+                        </div>
+                      )}
                     </div>
                   </div>
 

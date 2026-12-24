@@ -741,7 +741,7 @@ export function renderAr01Html(record: StationApplicationRecord): string {
       </tr>
       <tr>
         <td>วันที่รับเอกสาร</td>
-        <td class="val">${esc(a.receivedDate)}</td>
+        <td class="val">${esc(formatThaiBuddhistDate(a.receivedDate))}</td>
       </tr>
       <tr>
         <td colspan="2" style="padding: 12px; vertical-align: top; height: 100mm;">
@@ -750,7 +750,7 @@ export function renderAr01Html(record: StationApplicationRecord): string {
           <div class="sig-block" style="margin-top: 8px;">
             <div>ลงชื่อ ...........................................................................</div>
             <div style="padding-left: 24px;">( ${a.signerName ? `<span class="val">${esc(a.signerName)}</span>` : "....................................................................."} )</div>
-            <div>วันที่ &nbsp;&nbsp;${a.signedDate ? `<span class="val">${esc(a.signedDate)}</span>` : "............................................................"}</div>
+            <div>วันที่ &nbsp;&nbsp;${a.signedDate ? `<span class="val">${esc(formatThaiBuddhistDate(a.signedDate))}</span>` : "............................................................"}</div>
           </div>
         </td>
       </tr>

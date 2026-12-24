@@ -9,6 +9,7 @@ import { ApprovalProgressBar } from "@/components/workflow/ApprovalProgressBar";
 import {
   APPLICATION_STATUS_LABELS,
   STATION_TYPE_LABELS,
+  formatThaiBuddhistDate,
   type ApplicationStatus,
 } from "@/domain/ar01-types";
 
@@ -171,7 +172,9 @@ export default async function MyApplicationsPage() {
                     </div>
                     <div>
                       <span className="text-slate-500">วันหมดอายุ: </span>
-                      <strong>{app.license.licenseExpireDate || "-"}</strong>
+                      <strong>
+                        {formatThaiBuddhistDate(app.license.licenseExpireDate) || "-"}
+                      </strong>
                     </div>
                   </div>
                 )}

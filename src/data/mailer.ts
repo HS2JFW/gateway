@@ -5,6 +5,7 @@ import { generateAr01Pdf } from "@/domain/ar01-pdf";
 import {
   APPLICATION_REASON_LABELS,
   STATION_TYPE_LABELS,
+  formatThaiBuddhistDate,
   type StationApplicationRecord,
 } from "@/domain/ar01-types";
 import { getDecryptedOAuthConfig, getDecryptedSmtpConfig } from "./config-store";
@@ -257,8 +258,8 @@ export async function notifyLicenseIssued(
         `สัญญาณเรียกขานสถานี: ${lic?.stationCallsign || record.payload.applicantCallsign}`,
         `ความถี่/ช่องสัญญาณที่ได้รับอนุญาต: ${lic?.assignedFrequency || record.payload.expectedFrequency1 || "-"}`,
         `CTCSS Tone: ${lic?.ctcssTone || "-"}`,
-        `วันที่ออกใบอนุญาต: ${lic?.licensedDate || "-"}`,
-        `วันหมดอายุใบอนุญาต: ${lic?.licenseExpireDate || "-"}`,
+        `วันที่ออกใบอนุญาต: ${formatThaiBuddhistDate(lic?.licensedDate) || "-"}`,
+        `วันหมดอายุใบอนุญาต: ${formatThaiBuddhistDate(lic?.licenseExpireDate) || "-"}`,
         `จังหวัดที่ตั้งสถานี: ${record.payload.stationProvince}`,
         ``,
         `สำเนาใบอนุญาตได้แนบมาพร้อมอีเมลฉบับนี้เรียบร้อยแล้ว`,

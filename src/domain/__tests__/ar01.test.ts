@@ -17,7 +17,13 @@ import {
 } from "@/data/users-repo";
 import { generateAr01Pdf } from "@/domain/ar01-pdf";
 import { AR01_FREQUENCY_OPTIONS } from "@/domain/ar01-frequencies";
-import { validateAr01Payload, type Ar01FormPayload } from "@/domain/ar01-types";
+import {
+  computeLicenseExpiryIso,
+  formatThaiBuddhistDate,
+  toDateInputValue,
+  validateAr01Payload,
+  type Ar01FormPayload,
+} from "@/domain/ar01-types";
 import { latLngToMaidenhead } from "@/domain/maidenhead";
 import {
   getAllThaiProvinces,
@@ -129,6 +135,15 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     expect(AR01_FREQUENCY_OPTIONS).toHaveLength(16);
     expect(AR01_FREQUENCY_OPTIONS[0].value).toBe("145.5500 MHz (V74 Digital)");
     expect(AR01_FREQUENCY_OPTIONS[15].value).toBe("146.2750 MHz (V89 Analog)");
+  });
+
+  it("formats Thai Buddhist dates and computes 2-year license expiry", () => {
+    expect(formatThaiBuddhistDate("2026-12-24")).toBe("24 ธันวาคม 2569");
+    expect(formatThaiBuddhistDate("23 ธันวาคม 2569")).toBe("23 ธันวาคม 2569");
+    expect(toDateInputValue("2026-12-24")).toBe("2026-12-24");
+    expect(toDateInputValue("23 ธันวาคม 2569")).toBe("");
+    expect(computeLicenseExpiryIso("2026-12-24", 2)).toBe("2028-12-23");
+    expect(computeLicenseExpiryIso("2026-01-01", 2)).toBe("2027-12-31");
   });
 
   it("validates AR-01 payload and rejects missing required fields", () => {

@@ -238,14 +238,38 @@ const THAI_MONTHS_FULL = [
   "ธันวาคม",
 ];
 
-export function formatThaiBuddhistDate(isoDate: string): string {
-  const m = isoDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return isoDate;
+export function formatThaiBuddhistDate(isoDate: string | null | undefined): string {
+  const raw = (isoDate ?? "").trim();
+  if (!raw) return "";
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return raw;
   const yearBe = Number(m[1]) + 543;
   const monthIdx = Number(m[2]) - 1;
   const day = Number(m[3]);
   const monthName = THAI_MONTHS_FULL[monthIdx] ?? m[2];
   return `${day} ${monthName} ${yearBe}`;
+}
+
+export function toDateInputValue(raw: string | null | undefined): string {
+  const m = (raw ?? "").trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : "";
+}
+
+export function computeLicenseExpiryIso(
+  licensedDateIso: string,
+  validYears = 2,
+): string {
+  const m = licensedDateIso.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return "";
+  const year = Number(m[1]) + validYears;
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const d = new Date(Date.UTC(year, monthIdx, day - 1));
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getUTCFullYear();
+  const mo = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const da = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${mo}-${da}`;
 }
 
 export function validateAr01Payload(
