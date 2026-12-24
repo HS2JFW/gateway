@@ -6,8 +6,33 @@ export type ApplicationStatus =
   | "submitted"
   | "association_approved"
   | "association_rejected"
+  | "nbtc_revision_requested"
   | "license_issued"
   | "nbtc_rejected";
+
+/**
+ * Once the Control Association approves/forwards (or closes) an application,
+ * Section 9–10 becomes strictly read-only.
+ */
+export function isAssociationSectionLocked(status: ApplicationStatus): boolean {
+  return status !== "submitted";
+}
+
+/**
+ * NBTC Officers can issue a license, request applicant revision, or reject
+ * only while the application is awaiting NBTC review (`association_approved`).
+ */
+export function isNbtcSectionLocked(status: ApplicationStatus): boolean {
+  return status !== "association_approved";
+}
+
+/**
+ * Applicants cannot edit submitted/forwarded/issued applications.
+ * Editing is unlocked ONLY when NBTC returns the application for revision.
+ */
+export function canApplicantEditApplication(status: ApplicationStatus): boolean {
+  return status === "nbtc_revision_requested";
+}
 
 export interface StationLicenseInfo {
   licenseNumber: string;
@@ -219,6 +244,7 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   submitted: "รอสมาคมฯ ตรวจสอบ",
   association_approved: "สมาคมฯ อนุมัติแล้ว / รอ กสทช.",
   association_rejected: "สมาคมฯ ไม่อนุมัติ",
+  nbtc_revision_requested: "กสทช. ส่งกลับให้แก้ไข",
   license_issued: "ออกใบอนุญาตแล้ว",
   nbtc_rejected: "กสทช. ไม่อนุมัติ",
 };

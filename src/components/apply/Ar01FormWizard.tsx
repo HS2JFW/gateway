@@ -135,14 +135,23 @@ interface Ar01FormWizardProps {
     callsign: string;
     role: string;
   } | null;
+  editApplication?: {
+    referenceCode: string;
+    payload: Ar01FormPayload;
+    revisionNote: string;
+  } | null;
 }
 
 export function Ar01FormWizard({
   provinces,
   initialUser,
+  editApplication,
 }: Ar01FormWizardProps) {
+  const isRevisionMode = Boolean(editApplication);
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState<Ar01FormPayload>(createEmptyForm);
+  const [form, setForm] = useState<Ar01FormPayload>(() =>
+    editApplication ? editApplication.payload : createEmptyForm(),
+  );
   const [honeypot, setHoneypot] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -153,8 +162,12 @@ export function Ar01FormWizard({
   } | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
-  // Restore draft from localStorage
+  // Restore draft from localStorage (skip when editing an NBTC-returned application)
   useEffect(() => {
+    if (isRevisionMode) {
+      setHydrated(true);
+      return;
+    }
     try {
       const saved = window.localStorage.getItem(DRAFT_STORAGE_KEY);
       if (saved) {
@@ -182,9 +195,9 @@ export function Ar01FormWizard({
     }
   }, []);
 
-  // Auto-save draft
+  // Auto-save draft (only for brand-new applications)
   useEffect(() => {
-    if (!hydrated || receipt) return;
+    if (!hydrated || receipt || isRevisionMode) return;
     try {
       window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
     } catch {
@@ -230,8 +243,11 @@ export function Ar01FormWizard({
     setError(null);
     setSubmitting(true);
     try {
-      const res = await fetch("/api/applications", {
-        method: "POST",
+      const endpoint = editApplication
+        ? `/api/applications/${encodeURIComponent(editApplication.referenceCode)}`
+        : "/api/applications";
+      const res = await fetch(endpoint, {
+        method: editApplication ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...form, website: honeypot }),
       });
@@ -241,7 +257,9 @@ export function Ar01FormWizard({
         setSubmitting(false);
         return;
       }
-      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      if (!editApplication) {
+        window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      }
       setReceipt({
         referenceCode: data.referenceCode,
         pdfUrl: data.pdfUrl,
@@ -276,10 +294,14 @@ export function Ar01FormWizard({
           </div>
           <div className="space-y-1">
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-              บันทึกแบบคำขอ AR-01 เรียบร้อยแล้ว
+              {isRevisionMode
+                ? "ส่งแบบคำขอ AR-01 ฉบับแก้ไขกลับไปยัง กสทช. เรียบร้อยแล้ว"
+                : "บันทึกแบบคำขอ AR-01 เรียบร้อยแล้ว"}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              ข้อมูลถูกบันทึกลงฐานข้อมูลของระบบแล้ว สามารถดาวน์โหลดไฟล์ PDF เพื่อพิมพ์ลงนามและยื่นต่อสมาคมฯ / กสทช. ได้ทันที
+              {isRevisionMode
+                ? "คำขอถูกส่งตรงไปยังเจ้าหน้าที่ กสทช. พร้อมคงการอนุมัติจากสมาคมฯ เดิมไว้ (ไม่ต้องให้สมาคมฯ อนุมัติซ้ำ)"
+                : "ข้อมูลถูกบันทึกลงฐานข้อมูลของระบบแล้ว สามารถดาวน์โหลดไฟล์ PDF เพื่อพิมพ์ลงนามและยื่นต่อสมาคมฯ / กสทช. ได้ทันที"}
             </p>
           </div>
 
@@ -327,22 +349,43 @@ export function Ar01FormWizard({
               activePath="/apply"
             />
             <div className="min-w-0">
-              <div className="text-sm font-bold truncate">ยื่นแบบ AR-01</div>
+              <div className="text-sm font-bold truncate">
+                {editApplication
+                  ? `แก้ไขแบบ AR-01 (${editApplication.referenceCode})`
+                  : "ยื่นแบบ AR-01"}
+              </div>
               <div className="text-[11px] text-blue-600 dark:text-blue-400 font-medium truncate">
                 ขั้นที่ {step}/{STEPS.length} · {STEPS[step - 1]?.title}
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleResetDraft}
-            className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-600 shrink-0"
-            title="ล้างข้อมูลร่าง"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>ล้างร่าง</span>
-          </button>
+          {!isRevisionMode && (
+            <button
+              type="button"
+              onClick={handleResetDraft}
+              className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-600 shrink-0"
+              title="ล้างข้อมูลร่าง"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>ล้างร่าง</span>
+            </button>
+          )}
         </div>
+
+        {editApplication && (
+          <div className="rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900 p-4 text-xs text-orange-900 dark:text-orange-200 space-y-1">
+            <div className="font-bold">
+              โหมดแก้ไขคำขอตามคำแนะนำของ กสทช. ({editApplication.referenceCode})
+            </div>
+            <div className="whitespace-pre-wrap">
+              <strong>รายละเอียดที่ต้องแก้ไข:</strong>{" "}
+              {editApplication.revisionNote || "-"}
+            </div>
+            <div className="text-[11px] text-orange-700 dark:text-orange-300">
+              เมื่อแก้ไขและกดส่ง ระบบจะส่งตรงกลับไปยัง กสทช. ทันทีโดยคงการอนุมัติของสมาคมฯ เดิมไว้ (ล็อกจังหวัดที่ตั้งสถานี)
+            </div>
+          </div>
+        )}
 
         {/* Optional User Session Banner */}
         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap text-xs">
@@ -612,10 +655,11 @@ export function Ar01FormWizard({
                     <label className={labelClass}>จังหวัดที่ตั้งสถานี *</label>
                     <select
                       value={form.stationProvince}
+                      disabled={isRevisionMode}
                       onChange={(e) =>
                         setForm({ ...form, stationProvince: e.target.value })
                       }
-                      className={inputClass}
+                      className={`${inputClass} disabled:opacity-60 disabled:bg-slate-100 dark:disabled:bg-slate-800`}
                     >
                       <option value="">-- เลือกจังหวัด --</option>
                       {provinces.map((prov) => (
@@ -624,6 +668,11 @@ export function Ar01FormWizard({
                         </option>
                       ))}
                     </select>
+                    {isRevisionMode && (
+                      <div className="mt-1 text-[10px] text-slate-500">
+                        ล็อกจังหวัดตามที่สมาคมฯ รับรองไว้แล้ว
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className={labelClass}>Latitude (WGS84) *</label>
@@ -1657,7 +1706,9 @@ export function Ar01FormWizard({
                 <span>
                   {submitting
                     ? "กำลังบันทึก..."
-                    : "บันทึก & ออกไฟล์ PDF"}
+                    : isRevisionMode
+                      ? "ส่งฉบับแก้ไขกลับ กสทช."
+                      : "บันทึก & ออกไฟล์ PDF"}
                 </span>
               </button>
             )}

@@ -9,7 +9,10 @@ import {
   notifyNbtcAssociationApproved,
 } from "@/data/mailer";
 import { getCurrentSessionUser } from "@/data/session";
-import type { Ar01AssociationSection } from "@/domain/ar01-types";
+import {
+  isAssociationSectionLocked,
+  type Ar01AssociationSection,
+} from "@/domain/ar01-types";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +38,16 @@ export async function POST(
     return NextResponse.json(
       { error: "คุณไม่มีสิทธิ์พิจารณาคำขอของจังหวัดนี้" },
       { status: 403 },
+    );
+  }
+
+  if (isAssociationSectionLocked(found.record.status)) {
+    return NextResponse.json(
+      {
+        error:
+          "คำขอนี้ถูกส่งต่อให้ กสทช. หรือดำเนินการเสร็จสิ้นแล้ว ไม่สามารถแก้ไขข้อมูลส่วนของสมาคมฯ ได้ (ดูข้อมูลได้อย่างเดียว)",
+      },
+      { status: 409 },
     );
   }
 

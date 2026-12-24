@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Download, FileCheck2, FileText, Plus } from "lucide-react";
+import { ArrowLeft, Download, Edit3, FileCheck2, FileText, Lock, Plus } from "lucide-react";
 import { listApplicationsForUser } from "@/data/applications-repo";
 import { getCurrentSessionUser } from "@/data/session";
 import { LogoutButton } from "@/components/auth/LogoutButton";
@@ -19,6 +19,7 @@ const STATUS_STYLE: Record<ApplicationStatus, string> = {
   submitted: "bg-amber-100 text-amber-800 border-amber-200",
   association_approved: "bg-blue-100 text-blue-800 border-blue-200",
   association_rejected: "bg-rose-100 text-rose-800 border-rose-200",
+  nbtc_revision_requested: "bg-orange-100 text-orange-800 border-orange-200",
   license_issued: "bg-emerald-100 text-emerald-800 border-emerald-200",
   nbtc_rejected: "bg-rose-100 text-rose-800 border-rose-200",
 };
@@ -98,6 +99,20 @@ export default async function MyApplicationsPage() {
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
+                    {app.status === "nbtc_revision_requested" ? (
+                      <Link
+                        href={`/apply?edit=${encodeURIComponent(app.referenceCode)}`}
+                        className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shadow-xs"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>แก้ไขแบบ AR-01 &amp; ส่งกลับ กสทช.</span>
+                      </Link>
+                    ) : (
+                      <span className="h-9 inline-flex items-center gap-1 px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        <Lock className="w-3 h-3" />
+                        <span>ดูข้อมูลเท่านั้น</span>
+                      </span>
+                    )}
                     <a
                       href={`/api/applications/${encodeURIComponent(app.referenceCode)}/pdf`}
                       className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -116,6 +131,16 @@ export default async function MyApplicationsPage() {
                     )}
                   </div>
                 </div>
+
+                {app.status === "nbtc_revision_requested" && (
+                  <div className="rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900 p-3 text-xs text-orange-900 dark:text-orange-200 space-y-1">
+                    <div className="font-bold">กสทช. ส่งกลับให้แก้ไขข้อมูล:</div>
+                    <div className="whitespace-pre-wrap">{app.adminNote || "-"}</div>
+                    <div className="text-[11px] text-orange-700 dark:text-orange-300 pt-0.5">
+                      เมื่อแก้ไขและกดส่งกลับ คำขอจะส่งตรงไปยัง กสทช. ทันทีโดยไม่ต้องให้สมาคมฯ อนุมัติซ้ำ
+                    </div>
+                  </div>
+                )}
 
                 {/* Visual 5-Step Progress Tracker */}
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 p-3.5">

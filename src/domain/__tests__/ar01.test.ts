@@ -8,6 +8,7 @@ import {
   createStationApplication,
   getStationApplicationByRef,
   listStationApplications,
+  reviseStationApplicationByApplicant,
   updateStationApplicationReview,
   verifyApplicationDownloadToken,
 } from "@/data/applications-repo";
@@ -18,8 +19,11 @@ import {
 import { generateAr01Pdf } from "@/domain/ar01-pdf";
 import { AR01_FREQUENCY_OPTIONS } from "@/domain/ar01-frequencies";
 import {
+  canApplicantEditApplication,
   computeLicenseExpiryIso,
   formatThaiBuddhistDate,
+  isAssociationSectionLocked,
+  isNbtcSectionLocked,
   toDateInputValue,
   validateAr01Payload,
   type Ar01FormPayload,
@@ -216,5 +220,32 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     expect(pdfBytes.length).toBeGreaterThan(15_000);
     const parsedPdf = await PDFDocument.load(pdfBytes);
     expect(parsedPdf.getPageCount()).toBe(7);
+
+    // Lock rules: once association_approved, Association is locked & Applicant cannot edit
+    expect(isAssociationSectionLocked("submitted")).toBe(false);
+    expect(isAssociationSectionLocked("association_approved")).toBe(true);
+    expect(canApplicantEditApplication("submitted")).toBe(false);
+    expect(canApplicantEditApplication("association_approved")).toBe(false);
+    expect(isNbtcSectionLocked("association_approved")).toBe(false);
+    expect(isNbtcSectionLocked("license_issued")).toBe(true);
+
+    // NBTC requests revision -> Applicant can edit -> Resubmits directly back to association_approved
+    const returned = updateStationApplicationReview(record.referenceCode, {
+      status: "nbtc_revision_requested",
+      adminNote: "กรุณาแก้ไขกำลังส่ง",
+    })!;
+    expect(canApplicantEditApplication(returned.status)).toBe(true);
+    expect(isAssociationSectionLocked(returned.status)).toBe(true);
+    expect(isNbtcSectionLocked(returned.status)).toBe(true);
+
+    const revised = reviseStationApplicationByApplicant(record.referenceCode, {
+      ...SAMPLE_PAYLOAD,
+      txPowerWatts: "5",
+      stationProvince: "เชียงใหม่", // should stay locked to ชลบุรี
+    })!;
+    expect(revised.status).toBe("association_approved");
+    expect(revised.payload.txPowerWatts).toBe("5");
+    expect(revised.payload.stationProvince).toBe("ชลบุรี");
+    expect(revised.association.opinion).toBe("เห็นควรอนุญาต");
   });
 });

@@ -8,11 +8,15 @@ import {
 } from "@/data/applications-repo";
 import { ensureLicensesDataDir } from "@/data/data-dir";
 import {
+  notifyApplicantRevisionRequested,
   notifyApplicationRejected,
   notifyLicenseIssued,
 } from "@/data/mailer";
 import { getCurrentSessionUser } from "@/data/session";
-import type { StationLicenseInfo } from "@/domain/ar01-types";
+import {
+  isNbtcSectionLocked,
+  type StationLicenseInfo,
+} from "@/domain/ar01-types";
 
 export const dynamic = "force-dynamic";
 
@@ -41,14 +45,20 @@ export async function POST(
 
   const contentType = request.headers.get("content-type") || "";
 
-  // JSON action: reject or resend_email
+  // JSON action: reject, request_revision, or resend_email
   if (contentType.includes("application/json")) {
     const body = (await request.json()) as {
-      action?: "reject" | "resend_email";
+      action?: "reject" | "request_revision" | "resend_email";
       reason?: string;
     };
 
     if (body.action === "resend_email") {
+      if (found.record.status !== "license_issued") {
+        return NextResponse.json(
+          { error: "สามารถส่งสำเนาใบอนุญาตซ้ำได้เฉพาะคำขอที่ออกใบอนุญาตแล้วเท่านั้น" },
+          { status: 409 },
+        );
+      }
       const mailResult = await notifyLicenseIssued(found.record);
       if (found.record.license && mailResult.sent) {
         updateStationApplicationReview(found.record.referenceCode, {
@@ -71,6 +81,48 @@ export async function POST(
       return NextResponse.json({ ok: mailResult.sent, email: mailResult });
     }
 
+    if (isNbtcSectionLocked(found.record.status)) {
+      return NextResponse.json(
+        {
+          error:
+            "คำขอนี้ถูกล็อกในสถานะปัจจุบัน (ดูข้อมูลได้อย่างเดียว) ไม่สามารถดำเนินการซ้ำได้",
+        },
+        { status: 409 },
+      );
+    }
+
+    if (body.action === "request_revision") {
+      const reason = body.reason?.trim() || "";
+      if (!reason) {
+        return NextResponse.json(
+          { error: "กรุณาระบุรายละเอียดหรือสิ่งที่ต้องให้ผู้ขอแก้ไข" },
+          { status: 400 },
+        );
+      }
+      const updated = updateStationApplicationReview(found.record.referenceCode, {
+        status: "nbtc_revision_requested",
+        adminNote: reason,
+      })!;
+      recordApplicationEvent(
+        updated.referenceCode,
+        user.name,
+        user.role,
+        "nbtc_revision_requested",
+        `กสทช. ส่งกลับให้ผู้ขอแก้ไข: ${reason}`,
+      );
+      const mailResult = await notifyApplicantRevisionRequested(updated, reason);
+      recordApplicationEvent(
+        updated.referenceCode,
+        "System Mailer",
+        "system",
+        mailResult.sent ? "email_revision_sent" : "email_revision_failed",
+        mailResult.sent
+          ? `ส่งอีเมลแจ้งผู้ขอแก้ไขแล้ว: ${mailResult.recipients.join(", ")}`
+          : mailResult.error ?? "ส่งอีเมลแจ้งแก้ไขไม่สำเร็จ",
+      );
+      return NextResponse.json({ ok: true, record: updated, email: mailResult });
+    }
+
     if (body.action === "reject") {
       const reason = body.reason?.trim() || "";
       const updated = updateStationApplicationReview(found.record.referenceCode, {
@@ -88,6 +140,16 @@ export async function POST(
     }
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+  }
+
+  if (isNbtcSectionLocked(found.record.status)) {
+    return NextResponse.json(
+      {
+        error:
+          "คำขอนี้ถูกล็อกในสถานะปัจจุบัน (ดูข้อมูลได้อย่างเดียว) ไม่สามารถออกใบอนุญาตหรือแก้ไขข้อมูลได้",
+      },
+      { status: 409 },
+    );
   }
 
   // Multipart form-data: attach license file & update license metadata -> issue license & email

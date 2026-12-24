@@ -66,6 +66,7 @@ const VALID_STATUSES: ApplicationStatus[] = [
   "submitted",
   "association_approved",
   "association_rejected",
+  "nbtc_revision_requested",
   "license_issued",
   "nbtc_rejected",
 ];
@@ -280,9 +281,12 @@ export function listApplicationsForUser(
       );
     case "nbtc_officer":
       return all.filter((r) =>
-        ["association_approved", "license_issued", "nbtc_rejected"].includes(
-          r.status,
-        ),
+        [
+          "association_approved",
+          "nbtc_revision_requested",
+          "license_issued",
+          "nbtc_rejected",
+        ].includes(r.status),
       );
     case "applicant":
     default:
@@ -295,6 +299,19 @@ export function listApplicationsForUser(
   }
 }
 
+export function isApplicationOwnedByUser(
+  user: SessionUser,
+  record: StationApplicationRecord,
+): boolean {
+  return (
+    (typeof user.id === "number" && record.applicantUserId === user.id) ||
+    Boolean(
+      user.email &&
+        record.payload.email.toLowerCase() === user.email.toLowerCase(),
+    )
+  );
+}
+
 export function canUserViewApplication(
   user: SessionUser,
   record: StationApplicationRecord,
@@ -304,17 +321,14 @@ export function canUserViewApplication(
     return user.assignedProvinces.includes(record.payload.stationProvince);
   }
   if (user.role === "nbtc_officer") {
-    return ["association_approved", "license_issued", "nbtc_rejected"].includes(
-      record.status,
-    );
+    return [
+      "association_approved",
+      "nbtc_revision_requested",
+      "license_issued",
+      "nbtc_rejected",
+    ].includes(record.status);
   }
-  return (
-    (typeof user.id === "number" && record.applicantUserId === user.id) ||
-    Boolean(
-      user.email &&
-        record.payload.email.toLowerCase() === user.email.toLowerCase(),
-    )
-  );
+  return isApplicationOwnedByUser(user, record);
 }
 
 export function updateStationApplicationReview(
@@ -350,6 +364,51 @@ export function updateStationApplicationReview(
     nextAdminNote,
     JSON.stringify(nextAssociation),
     JSON.stringify(nextLicense ?? {}),
+    now,
+    existing.record.referenceCode,
+  );
+
+  return getStationApplicationByRef(existing.record.referenceCode)?.record ?? null;
+}
+
+/**
+ * Applicant revises an application that was returned by NBTC (`nbtc_revision_requested`).
+ * Locks stationProvince to the original approved province, preserves Section 9–10
+ * Association endorsement, and transitions directly back to `association_approved`
+ * (skipping Association re-approval).
+ */
+export function reviseStationApplicationByApplicant(
+  referenceCode: string,
+  revisedPayload: Ar01FormPayload,
+): StationApplicationRecord | null {
+  const existing = getStationApplicationByRef(referenceCode);
+  if (!existing || existing.record.status !== "nbtc_revision_requested") {
+    return null;
+  }
+
+  const lockedPayload: Ar01FormPayload = {
+    ...revisedPayload,
+    stationProvince: existing.record.payload.stationProvince,
+  };
+  const now = new Date().toISOString();
+  const db = getAppDb();
+  db.prepare(`
+    UPDATE station_applications
+    SET status = 'association_approved',
+        applicant_name = ?,
+        applicant_callsign = ?,
+        station_type = ?,
+        reason = ?,
+        payload_json = ?,
+        admin_note = '',
+        updated_at = ?
+    WHERE reference_code = ?
+  `).run(
+    lockedPayload.applicantName,
+    lockedPayload.applicantCallsign,
+    lockedPayload.stationType,
+    lockedPayload.reason,
+    JSON.stringify(lockedPayload),
     now,
     existing.record.referenceCode,
   );

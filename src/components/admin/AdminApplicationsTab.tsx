@@ -7,7 +7,9 @@ import {
   Download,
   FileCheck2,
   FileText,
+  Lock,
   Mail,
+  RotateCcw,
   Save,
   Trash2,
   Upload,
@@ -29,6 +31,8 @@ import {
   applicationsToCsv,
   computeLicenseExpiryIso,
   formatThaiBuddhistDate,
+  isAssociationSectionLocked,
+  isNbtcSectionLocked,
   toDateInputValue,
   type ApplicationEvent,
   type ApplicationStatus,
@@ -48,6 +52,8 @@ const STATUS_BADGE: Record<ApplicationStatus, string> = {
     "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/70 dark:text-blue-300 dark:border-blue-800",
   association_rejected:
     "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800",
+  nbtc_revision_requested:
+    "bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/70 dark:text-orange-300 dark:border-orange-800",
   license_issued:
     "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800",
   nbtc_rejected:
@@ -72,7 +78,7 @@ export function AdminApplicationsTab({
   >("action");
   const [mobileView, setMobileView] = useState<"list" | "detail">("list");
 
-  // License upload form draft
+  // License upload form draft & NBTC revision note
   const [licNumber, setLicNumber] = useState("");
   const [licCallsign, setLicCallsign] = useState("");
   const [licFreq, setLicFreq] = useState("");
@@ -80,6 +86,7 @@ export function AdminApplicationsTab({
   const [licDate, setLicDate] = useState("");
   const [licExpire, setLicExpire] = useState("");
   const [licFile, setLicFile] = useState<File | null>(null);
+  const [revisionReason, setRevisionReason] = useState("");
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -123,6 +130,9 @@ export function AdminApplicationsTab({
     setLicDate(selected.license?.licensedDate ?? "");
     setLicExpire(selected.license?.licenseExpireDate ?? "");
     setLicFile(null);
+    setRevisionReason(
+      selected.status === "nbtc_revision_requested" ? selected.adminNote : "",
+    );
 
     let cancelled = false;
     fetch(
@@ -269,6 +279,46 @@ export function AdminApplicationsTab({
       );
     } catch {
       onNotify("error", "ส่งอีเมลซ้ำไม่สำเร็จ");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleNbtcRequestRevision = async () => {
+    if (!selected) return;
+    if (!revisionReason.trim()) {
+      onNotify("error", "กรุณาระบุรายละเอียดหรือสิ่งที่ต้องให้ผู้ขอแก้ไข");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `/api/workflow/applications/${encodeURIComponent(selected.referenceCode)}/license`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "request_revision",
+            reason: revisionReason.trim(),
+          }),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        onNotify("error", data.error ?? "ส่งกลับให้ผู้ขอแก้ไขไม่สำเร็จ");
+        return;
+      }
+      setItems((prev) =>
+        prev.map((i) =>
+          i.referenceCode === selected.referenceCode ? data.record : i,
+        ),
+      );
+      const mailMsg = data.email?.sent
+        ? `และส่งอีเมลแจ้งผู้ขอ (${data.email.recipients.join(", ")}) แล้ว`
+        : `(หมายเหตุอีเมล: ${data.email?.error ?? "ยังไม่ได้ตั้งค่า SMTP"})`;
+      onNotify("success", `ส่งกลับคำขอให้ผู้ขอแก้ไขแล้ว ${mailMsg}`);
+    } catch {
+      onNotify("error", "ส่งกลับให้ผู้ขอแก้ไขไม่สำเร็จ");
     } finally {
       setBusy(false);
     }
@@ -649,12 +699,29 @@ export function AdminApplicationsTab({
               )}
 
               {/* SUB-TAB: Approval Actions */}
-              {detailTab === "action" && canDoAssociation && (
+              {detailTab === "action" && canDoAssociation && (() => {
+                const assocLocked = isAssociationSectionLocked(selected.status);
+                return (
                 <div className="rounded-xl border border-blue-200 dark:border-blue-900/70 bg-blue-50/30 dark:bg-blue-950/20 p-4 space-y-3">
-                  <div className="text-xs font-bold text-blue-900 dark:text-blue-200">
-                    ขั้นตอนที่ ๒: สมาคมวิทยุสมัครเล่นศูนย์ควบคุมข่ายประจำจังหวัด (ส่วนที่ ๙–๑๐)
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-xs font-bold text-blue-900 dark:text-blue-200">
+                      ขั้นตอนที่ ๒: สมาคมวิทยุสมัครเล่นศูนย์ควบคุมข่ายประจำจังหวัด (ส่วนที่ ๙–๑๐)
+                    </div>
+                    {assocLocked && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        <Lock className="w-3 h-3" />
+                        <span>ดูข้อมูลเท่านั้น</span>
+                      </span>
+                    )}
                   </div>
 
+                  {assocLocked && (
+                    <div className="rounded-lg bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300">
+                      คำขอนี้ถูกส่งต่อให้ กสทช. หรือดำเนินการเสร็จสิ้นแล้ว ข้อมูลส่วนที่ ๙–๑๐ ถูกล็อกเป็นแบบดูข้อมูลเท่านั้น ไม่สามารถแก้ไขได้
+                    </div>
+                  )}
+
+                  <fieldset disabled={assocLocked} className="space-y-3 disabled:opacity-75">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] text-slate-500 mb-1">
@@ -821,7 +888,9 @@ export function AdminApplicationsTab({
                       className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
                     />
                   </div>
+                  </fieldset>
 
+                  {!assocLocked && (
                   <div className="flex items-center gap-2 flex-wrap pt-1">
                     <button
                       type="button"
@@ -851,16 +920,47 @@ export function AdminApplicationsTab({
                       <span>ไม่อนุมัติ</span>
                     </button>
                   </div>
+                  )}
                 </div>
-              )}
+                );
+              })()}
 
               {/* STEP 4–5: NBTC Officer License Issuance & Distribution */}
-              {detailTab === "action" && canDoNbtc && (
+              {detailTab === "action" && canDoNbtc && (() => {
+                const nbtcLocked = isNbtcSectionLocked(selected.status);
+                return (
                 <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/30 dark:bg-emerald-950/20 p-4 space-y-3">
-                  <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
-                    ขั้นตอนที่ ๔–๕: เจ้าหน้าที่ กสทช. — แนบใบอนุญาต, อัปเดตข้อมูล และส่งสำเนาทางอีเมล
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                      ขั้นตอนที่ ๔–๕: เจ้าหน้าที่ กสทช. — ออกใบอนุญาต หรือส่งกลับให้ผู้ขอแก้ไข
+                    </div>
+                    {nbtcLocked && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        <Lock className="w-3 h-3" />
+                        <span>ดูข้อมูลเท่านั้น</span>
+                      </span>
+                    )}
                   </div>
 
+                  {selected.status === "nbtc_revision_requested" && (
+                    <div className="rounded-lg bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900 px-3 py-2 text-xs text-orange-800 dark:text-orange-200">
+                      <strong>ส่งกลับให้ผู้ขอแก้ไขแล้ว:</strong> {selected.adminNote || "-"} (เมื่อผู้ขอแก้ไขและส่งกลับ คำขอจะส่งตรงกลับมาที่ กสทช. โดยไม่ต้องให้สมาคมฯ อนุมัติซ้ำ)
+                    </div>
+                  )}
+
+                  {selected.status === "license_issued" && (
+                    <div className="rounded-lg bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300">
+                      ออกใบอนุญาตเรียบร้อยแล้ว ข้อมูลถูกล็อกเป็นแบบดูข้อมูลเท่านั้น (สามารถกดส่งอีเมลสำเนาใบอนุญาตซ้ำได้)
+                    </div>
+                  )}
+
+                  {selected.status === "submitted" && (
+                    <div className="rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                      คำขอนี้ยังรอการตรวจสอบและอนุมัติจากสมาคมวิทยุสมัครเล่นประจำจังหวัดก่อน
+                    </div>
+                  )}
+
+                  <fieldset disabled={nbtcLocked} className="space-y-3 disabled:opacity-75">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-[11px] text-slate-500 mb-1">
@@ -988,22 +1088,50 @@ export function AdminApplicationsTab({
                       <input
                         type="file"
                         accept=".pdf,.jpg,.jpeg,.png,.webp"
+                        disabled={nbtcLocked}
                         onChange={(e) => setLicFile(e.target.files?.[0] ?? null)}
                         className="hidden"
                       />
                     </label>
                   </div>
+                  </fieldset>
+
+                  {!nbtcLocked && (
+                    <div className="rounded-xl border border-orange-200 dark:border-orange-900/70 bg-orange-50/50 dark:bg-orange-950/20 p-3 space-y-2">
+                      <label className="block text-[11px] font-semibold text-orange-900 dark:text-orange-200">
+                        ส่งกลับให้ผู้ขอแก้ไขข้อมูล (หากส่งกลับ ผู้ขอจะส่งตรงกลับมาที่ กสทช. โดยไม่ต้องให้สมาคมฯ อนุมัติซ้ำ)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={revisionReason}
+                        onChange={(e) => setRevisionReason(e.target.value)}
+                        placeholder="ระบุรายละเอียดหรือจุดที่ต้องให้ผู้ขอแก้ไข เช่น ระบุความสูงสายอากาศเพิ่มเติม หรือเปลี่ยนความถี่..."
+                        className="w-full p-2.5 rounded-lg border border-orange-200 dark:border-orange-800 bg-white dark:bg-slate-950 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={busy || !revisionReason.trim()}
+                        onClick={handleNbtcRequestRevision}
+                        className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white text-xs font-semibold transition"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>ส่งกลับให้ผู้ขอแก้ไข</span>
+                      </button>
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-2 flex-wrap pt-1">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleIssueLicense}
-                      className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold transition"
-                    >
-                      <FileCheck2 className="w-3.5 h-3.5" />
-                      <span>บันทึกใบอนุญาต &amp; ส่งสำเนาทางอีเมล</span>
-                    </button>
+                    {!nbtcLocked && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleIssueLicense}
+                        className="h-9 inline-flex items-center gap-1.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold transition"
+                      >
+                        <FileCheck2 className="w-3.5 h-3.5" />
+                        <span>บันทึกใบอนุญาต &amp; ส่งสำเนาทางอีเมล</span>
+                      </button>
+                    )}
 
                     {selected.status === "license_issued" && (
                       <button
@@ -1017,18 +1145,21 @@ export function AdminApplicationsTab({
                       </button>
                     )}
 
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleNbtcReject}
-                      className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 text-xs font-medium hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                    >
-                      <XCircle className="w-3.5 h-3.5" />
-                      <span>ไม่อนุมัติ</span>
-                    </button>
+                    {!nbtcLocked && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handleNbtcReject}
+                        className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 text-xs font-medium hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>ไม่อนุมัติ</span>
+                      </button>
+                    )}
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {/* SUB-TAB: Audit Trail */}
               {detailTab === "history" && (

@@ -276,6 +276,107 @@ export async function notifyLicenseIssued(
   }
 }
 
+export async function notifyApplicantRevisionRequested(
+  record: StationApplicationRecord,
+  reason: string,
+): Promise<MailResult> {
+  const setup = createTransporter();
+  if (!setup) {
+    return { sent: false, recipients: [], error: "SMTP ยังไม่ได้ตั้งค่า" };
+  }
+
+  const recipients = uniqueEmails([record.payload.email]);
+  if (recipients.length === 0) {
+    return { sent: false, recipients: [], error: "ไม่พบอีเมลผู้ขอรับอนุญาต" };
+  }
+
+  const baseUrl = getDecryptedOAuthConfig().publicBaseUrl;
+  const editUrl = `${baseUrl}/apply?edit=${encodeURIComponent(record.referenceCode)}`;
+  try {
+    await setup.transporter.sendMail({
+      from: `"${setup.smtp.fromName}" <${setup.smtp.fromEmail}>`,
+      to: recipients.join(", "),
+      subject: `[กสทช. ส่งกลับให้แก้ไข AR-01] ${record.payload.applicantCallsign} — ${record.referenceCode}`,
+      text: [
+        `เจ้าหน้าที่ กสทช. ได้ตรวจสอบแบบคำขอ AR-01 และส่งกลับให้ท่านแก้ไขข้อมูลเพิ่มเติม`,
+        ``,
+        `เลขที่คำขอ: ${record.referenceCode}`,
+        `ผู้ขอรับอนุญาต: ${record.payload.applicantName} (${record.payload.applicantCallsign})`,
+        `จังหวัดที่ตั้งสถานี: ${record.payload.stationProvince}`,
+        `รายละเอียดที่ต้องแก้ไข: ${reason || "-"}`,
+        ``,
+        `กรุณาเข้าสู่ระบบเพื่อแก้ไขและส่งกลับ กสทช. โดยตรง (ไม่ต้องให้สมาคมฯ อนุมัติซ้ำ):`,
+        editUrl,
+      ].join("\n"),
+    });
+    return { sent: true, recipients };
+  } catch (err) {
+    return {
+      sent: false,
+      recipients,
+      error: err instanceof Error ? err.message : "ส่งอีเมลแจ้งแก้ไขไม่สำเร็จ",
+    };
+  }
+}
+
+export async function notifyNbtcApplicantRevised(
+  record: StationApplicationRecord,
+): Promise<MailResult> {
+  const setup = createTransporter();
+  if (!setup) {
+    return { sent: false, recipients: [], error: "SMTP ยังไม่ได้ตั้งค่า" };
+  }
+
+  const officers = findActiveNbtcOfficers();
+  const recipients = uniqueEmails([
+    ...officers.map((o) => o.email),
+    setup.smtp.nbtcNotifyEmail,
+  ]);
+
+  if (recipients.length === 0) {
+    return {
+      sent: false,
+      recipients: [],
+      error: "ไม่พบอีเมลเจ้าหน้าที่ กสทช. (NBTC Officer หรือ NBTC Notify Email)",
+    };
+  }
+
+  const baseUrl = getDecryptedOAuthConfig().publicBaseUrl;
+  try {
+    const pdfBytes = await generateAr01Pdf(record);
+    await setup.transporter.sendMail({
+      from: `"${setup.smtp.fromName}" <${setup.smtp.fromEmail}>`,
+      to: recipients.join(", "),
+      subject: `[กสทช. / ผู้ขอส่งแบบ AR-01 ฉบับแก้ไขแล้ว] ${record.payload.applicantCallsign} (${record.payload.stationProvince}) — ${record.referenceCode}`,
+      text: [
+        `ผู้ขอรับอนุญาตได้แก้ไขข้อมูลในแบบ AR-01 ตามที่ กสทช. แจ้ง และส่งกลับมายัง กสทช. โดยตรงเรียบร้อยแล้ว (คงการรับรองจากสมาคมฯ เดิมไว้)`,
+        ``,
+        `เลขที่คำขอ: ${record.referenceCode}`,
+        `ผู้ขอรับอนุญาต: ${record.payload.applicantName} (${record.payload.applicantCallsign})`,
+        `จังหวัดที่ตั้งสถานี: ${record.payload.stationProvince}`,
+        `ความถี่ที่ขอ: ${record.payload.expectedFrequency1 || "-"}`,
+        ``,
+        `ไฟล์แบบฟอร์ม AR-01 ฉบับอัปเดตแนบมาพร้อมอีเมลนี้แล้ว`,
+        `เข้าสู่ระบบเพื่อตรวจสอบและออกใบอนุญาต: ${baseUrl}/admin`,
+      ].join("\n"),
+      attachments: [
+        {
+          filename: `AR-01-${record.payload.applicantCallsign}-${record.referenceCode}-revised.pdf`,
+          content: Buffer.from(pdfBytes),
+          contentType: "application/pdf",
+        },
+      ],
+    });
+    return { sent: true, recipients };
+  } catch (err) {
+    return {
+      sent: false,
+      recipients,
+      error: err instanceof Error ? err.message : "ส่งอีเมลแจ้ง กสทช. ไม่สำเร็จ",
+    };
+  }
+}
+
 export async function notifyApplicationRejected(
   record: StationApplicationRecord,
   stage: "association" | "nbtc",
