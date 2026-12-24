@@ -5,6 +5,8 @@ import { getApplicationEvents } from "@/data/applications-repo";
 import { getDecryptedOAuthConfig } from "@/data/config-store";
 import { renderAr01Html } from "./ar01-html";
 import { computeApplicationIntegrityHash } from "./ar01-integrity";
+import { fetchOsmStaticMapForPropagation } from "./osm-static-map";
+import { computeAnalyticalPropagation } from "./rf-propagation";
 import type { StationApplicationRecord } from "./ar01-types";
 
 function resolveChromiumExecutable(): string {
@@ -49,18 +51,23 @@ export async function generateAr01Pdf(
     getDecryptedOAuthConfig().publicBaseUrl?.replace(/\/+$/, "") ||
     "https://gateway.myham.club";
   const verifyUrl = `${baseUrl}/verify/${encodeURIComponent(record.referenceCode)}`;
-  const qrSvg = await QRCode.toString(verifyUrl, {
-    type: "svg",
-    margin: 1,
-    width: 96,
-    color: { dark: "#0f172a", light: "#ffffff" },
-  });
+  const rfEst = computeAnalyticalPropagation(record.payload);
+  const [qrSvg, osmMap] = await Promise.all([
+    QRCode.toString(verifyUrl, {
+      type: "svg",
+      margin: 1,
+      width: 96,
+      color: { dark: "#0f172a", light: "#ffffff" },
+    }),
+    fetchOsmStaticMapForPropagation(rfEst, 580, 300).catch(() => null),
+  ]);
 
   const html = renderAr01Html(record, {
     events,
     verifyUrl,
     qrSvg,
     integrityHash,
+    osmMap,
   });
   const executablePath = resolveChromiumExecutable();
 

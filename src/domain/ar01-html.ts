@@ -16,12 +16,14 @@ export interface Ar01PdfRenderMeta {
   verifyUrl?: string;
   qrSvg?: string;
   integrityHash?: string;
+  osmMap?: OsmStaticMapData | null;
 }
 import {
   computeAnalyticalPropagation,
   type PropagationEstimate,
 } from "./rf-propagation";
 import { haversineKm } from "./maidenhead";
+import { latLngToWorldPx, type OsmStaticMapData } from "./osm-static-map";
 
 let cachedFontCss: string | null = null;
 
@@ -132,6 +134,86 @@ function pageFooter(
       <div class="footer-official">
         <div class="footer-title">แบบคำขออนุญาตตั้งสถานีวิทยุสมัครเล่นที่เชื่อมโยงผ่านโครงข่ายอื่น (แบบ AR-01)</div>
         <div class="footer-code">คท.0-566/00</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPropagationOnOsmMap(
+  est: PropagationEstimate,
+  callsign: string,
+  osmMap: OsmStaticMapData,
+): string {
+  const { width, height, zoom, topLeftWorldX, topLeftWorldY, centerPxX, centerPxY, metersPerPixel, tiles } =
+    osmMap;
+
+  const projectPoint = (lat: number, lng: number) => {
+    const pt = latLngToWorldPx(lat, lng, zoom);
+    return {
+      x: pt.x - topLeftWorldX,
+      y: pt.y - topLeftWorldY,
+    };
+  };
+
+  // Contour polygons (outer -> inner)
+  const polygons = est.tiers
+    .map((tier) => {
+      const pts = tier.polygon
+        .map(([lng, lat]) => {
+          const p = projectPoint(lat, lng);
+          return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+        })
+        .join(" ");
+      return `<polygon points="${pts}" fill="${tier.color}" fill-opacity="${Math.min(0.42, tier.fillOpacity + 0.08)}" stroke="${tier.color}" stroke-width="1.8" />`;
+    })
+    .join("");
+
+  // Subtle range ring for outer max radius & half radius
+  const maxKm = Math.max(5, est.tiers[0]?.maxRadiusKm ?? 20);
+  const outerPx = (maxKm * 1000) / metersPerPixel;
+  const halfPx = outerPx / 2;
+
+  // Nice scale bar (e.g. 5, 10, 20, 50 km)
+  const targetScaleKm = (90 * metersPerPixel) / 1000;
+  const niceSteps = [1, 2, 5, 10, 20, 25, 50, 100];
+  const scaleKm =
+    niceSteps.find((s) => s >= targetScaleKm) ?? Math.round(targetScaleKm);
+  const scaleBarPx = Math.round((scaleKm * 1000) / metersPerPixel);
+
+  const tileImgs = tiles
+    .map(
+      (t) =>
+        `<img src="${t.dataUri}" alt="" style="position:absolute;left:${t.leftPx}px;top:${t.topPx}px;width:256px;height:256px;display:block;pointer-events:none;" />`,
+    )
+    .join("");
+
+  return `
+    <div style="position: relative; width: ${width}px; height: ${height}px; margin: 0 auto; overflow: hidden; border: 1px solid #94a3b8; border-radius: 6px; background: #e2e8f0;">
+      ${tileImgs}
+      <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" style="position: absolute; inset: 0; display: block;">
+        <circle cx="${centerPxX}" cy="${centerPxY}" r="${outerPx.toFixed(1)}" fill="none" stroke="#1e293b" stroke-width="0.9" stroke-dasharray="4 3" opacity="0.55" />
+        <circle cx="${centerPxX}" cy="${centerPxY}" r="${halfPx.toFixed(1)}" fill="none" stroke="#1e293b" stroke-width="0.8" stroke-dasharray="3 3" opacity="0.45" />
+        ${polygons}
+        <circle cx="${centerPxX}" cy="${centerPxY}" r="5.5" fill="#dc2626" stroke="#ffffff" stroke-width="2" />
+        <rect x="${(centerPxX + 8).toFixed(1)}" y="${(centerPxY - 10).toFixed(1)}" width="${Math.max(54, callsign.length * 7.5 + 12)}" height="18" rx="4" fill="#0f172a" fill-opacity="0.82" />
+        <text x="${(centerPxX + 14).toFixed(1)}" y="${(centerPxY + 2.5).toFixed(1)}" font-size="10.5" font-weight="700" fill="#ffffff">${esc(callsign)}</text>
+        <!-- North Arrow -->
+        <g transform="translate(${width - 28}, 22)">
+          <circle cx="0" cy="0" r="13" fill="#ffffff" fill-opacity="0.88" stroke="#94a3b8" stroke-width="0.8" />
+          <polygon points="0,-9 4,3 0,0 -4,3" fill="#dc2626" />
+          <text x="0" y="10" text-anchor="middle" font-size="8.5" font-weight="700" fill="#0f172a">N</text>
+        </g>
+        <!-- Scale Bar -->
+        <g transform="translate(12, ${height - 20})">
+          <rect x="-4" y="-12" width="${scaleBarPx + 42}" height="20" rx="3" fill="#ffffff" fill-opacity="0.85" />
+          <line x1="0" y1="2" x2="${scaleBarPx}" y2="2" stroke="#0f172a" stroke-width="2" />
+          <line x1="0" y1="-2" x2="0" y2="3" stroke="#0f172a" stroke-width="1.5" />
+          <line x1="${scaleBarPx}" y1="-2" x2="${scaleBarPx}" y2="3" stroke="#0f172a" stroke-width="1.5" />
+          <text x="${scaleBarPx + 5}" y="5" font-size="9.5" font-weight="700" fill="#0f172a">${scaleKm} กม.</text>
+        </g>
+      </svg>
+      <div style="position: absolute; right: 6px; bottom: 4px; background: rgba(255,255,255,0.82); padding: 1px 5px; border-radius: 3px; font-size: 8px; color: #334155;">
+        &copy; OpenStreetMap contributors
       </div>
     </div>
   `;
@@ -920,7 +1002,11 @@ export function renderAr01Html(
           <div style="font-size: 12px; color: #334155; margin-bottom: 6px;">
             คำนวณโดยระบบ GatewayMap จากข้อมูลเทคนิคในแบบ AR-01 (แบบจำลอง Okumura-Hata Suburban, ความสูงสายอากาศภาครับ 1.5 เมตร)
           </div>
-          ${renderPolarPropagationSvg(rfEst)}
+          ${
+            meta.osmMap
+              ? renderPropagationOnOsmMap(rfEst, p.applicantCallsign, meta.osmMap)
+              : renderPolarPropagationSvg(rfEst)
+          }
           <div style="display: flex; justify-content: center; gap: 16px; margin-top: 8px; font-size: 11px;">
             ${rfEst.tiers
               .slice()

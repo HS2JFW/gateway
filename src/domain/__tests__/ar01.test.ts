@@ -21,6 +21,7 @@ import { generateAr01Pdf } from "@/domain/ar01-pdf";
 import { computeApplicationIntegrityHash } from "@/domain/ar01-integrity";
 import { renderAr01Html } from "@/domain/ar01-html";
 import { mergeApplicationsIntoStations } from "@/domain/ar01-map-merge";
+import { chooseZoomForRadiusKm, latLngToWorldPx } from "@/domain/osm-static-map";
 import {
   AR01_CTCSS_TONE_OPTIONS,
   AR01_FREQUENCY_OPTIONS,
@@ -257,15 +258,28 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
       ),
     ).toBe(true);
 
-    // Verify HTML includes Audit Trail in footer, QR code container, and applicant signature
+    // Verify HTML includes Audit Trail in footer, QR code container, applicant signature, and OSM map overlay
+    const mockOsmMap = {
+      width: 580,
+      height: 300,
+      zoom: chooseZoomForRadiusKm(13.2855, 20, 580, 300),
+      topLeftWorldX: latLngToWorldPx(13.2855, 100.9245, 9).x - 290,
+      topLeftWorldY: latLngToWorldPx(13.2855, 100.9245, 9).y - 150,
+      centerPxX: 290,
+      centerPxY: 150,
+      metersPerPixel: 300,
+      tiles: [{ x: 0, y: 0, leftPx: 0, topPx: 0, dataUri: tinyPngDataUrl }],
+    };
     const renderedHtml = renderAr01Html(updated!, {
       events: [],
       qrSvg: "<svg>QR</svg>",
       integrityHash: computeApplicationIntegrityHash(updated!),
+      osmMap: mockOsmMap,
     });
     expect(renderedHtml).toContain("Audit Trail:");
     expect(renderedHtml).toContain("QR ตรวจสอบย้อนกลับ");
     expect(renderedHtml).toContain(tinyPngDataUrl);
+    expect(renderedHtml).toContain("OpenStreetMap contributors");
 
     const pdfBytes = await generateAr01Pdf(updated!);
     expect(pdfBytes.length).toBeGreaterThan(15_000);
