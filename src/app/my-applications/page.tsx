@@ -4,6 +4,7 @@ import { ArrowLeft, Download, FileCheck2, FileText, Plus } from "lucide-react";
 import { listApplicationsForUser } from "@/data/applications-repo";
 import { getCurrentSessionUser } from "@/data/session";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { MobileHamburgerMenu } from "@/components/nav/MobileHamburgerMenu";
 import { ApprovalProgressBar } from "@/components/workflow/ApprovalProgressBar";
 import {
   APPLICATION_STATUS_LABELS,
@@ -30,8 +31,9 @@ export default async function MyApplicationsPage() {
   const applications = listApplicationsForUser(user);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      {/* Desktop Top Bar ONLY (hidden on mobile < md) */}
+      <header className="hidden md:flex bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 h-14 items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
             href="/"
@@ -64,8 +66,26 @@ export default async function MyApplicationsPage() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-6 space-y-4">
-        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between flex-wrap gap-2 text-xs">
+      <main className="max-w-4xl w-full mx-auto px-3 sm:px-4 py-4 md:py-6 space-y-4">
+        {/* Mobile Headerless Row: 3-line Hamburger + Title + New AR-01 */}
+        <div className="md:hidden flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <MobileHamburgerMenu
+              currentUser={{ name: user.name, role: user.role }}
+              activePath="/my-applications"
+            />
+            <h1 className="text-base font-bold truncate">คำขอ AR-01 ของฉัน</h1>
+          </div>
+          <Link
+            href="/apply"
+            className="h-9 inline-flex items-center gap-1 px-3 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>ยื่น AR-01</span>
+          </Link>
+        </div>
+
+        <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 flex items-center justify-between flex-wrap gap-2 text-xs">
           <div>
             เข้าสู่ระบบในชื่อ <strong>{user.name}</strong>{" "}
             {user.email && <span className="text-slate-500">({user.email})</span>}

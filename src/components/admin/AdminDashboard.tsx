@@ -326,38 +326,24 @@ export function AdminDashboard({
     "w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      {/* Desktop Top Bar ONLY (hidden on mobile < md) */}
+      <header className="hidden md:flex sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-6 h-14 items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          {isSuperAdmin && (
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              className="lg:hidden p-1.5 rounded-lg border border-slate-200 dark:border-slate-700"
-              aria-label="เปิดเมนูผู้ดูแล"
-            >
-              {mobileMenuOpen ? (
-                <X className="w-4 h-4" />
-              ) : (
-                <Menu className="w-4 h-4" />
-              )}
-            </button>
-          )}
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">แผนที่หลัก</span>
+            <span>แผนที่หลัก</span>
           </Link>
           <span className="text-slate-300 dark:text-slate-700">|</span>
-          <h1 className="text-sm sm:text-base font-bold truncate">
+          <h1 className="text-base font-bold truncate">
             {isSuperAdmin
               ? "GatewayMap Admin"
               : USER_ROLE_LABELS[currentUser.role]}
           </h1>
-          <span className="hidden md:inline text-xs text-slate-500">
+          <span className="text-xs text-slate-500">
             ({currentUser.name})
           </span>
         </div>
@@ -401,34 +387,100 @@ export function AdminDashboard({
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 flex flex-col lg:flex-row gap-6">
-        {/* Left Sidebar Navigation (Desktop fixed sidebar + Mobile Slide-over Drawer) */}
-        {isSuperAdmin && (
-          <>
-            {mobileMenuOpen && (
-              <div
-                className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] z-40 lg:hidden"
-                onClick={() => setMobileMenuOpen(false)}
-              />
-            )}
-            <aside
-              className={`${
-                mobileMenuOpen
-                  ? "fixed inset-y-0 left-0 z-50 w-72 p-4 bg-white dark:bg-slate-900 shadow-2xl overflow-y-auto"
-                  : "hidden"
-              } lg:block lg:static lg:z-auto lg:w-60 lg:p-0 lg:bg-transparent lg:shadow-none shrink-0 space-y-4`}
+      <div className="max-w-7xl w-full mx-auto px-3 sm:px-6 py-3 md:py-5 flex flex-col lg:flex-row gap-4 lg:gap-6">
+        {/* Mobile Headerless Row: 3-line Hamburger + Compact Role Title */}
+        <div className="md:hidden flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs text-slate-700 dark:text-slate-200 shrink-0"
+              aria-label="เปิดเมนู"
             >
-              <div className="lg:hidden flex items-center justify-between pb-3 mb-2 border-b border-slate-200 dark:border-slate-800">
-                <span className="text-sm font-bold">เมนูผู้ดูแลระบบ</span>
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <div className="text-sm font-bold truncate">
+                {isSuperAdmin
+                  ? "GatewayMap Admin"
+                  : USER_ROLE_LABELS[currentUser.role]}
               </div>
-              <div className="lg:rounded-2xl lg:bg-white lg:dark:bg-slate-900 lg:border lg:border-slate-200 lg:dark:border-slate-800 lg:p-3 space-y-4 lg:sticky lg:top-20">
+              <div className="text-[11px] text-slate-500 truncate">
+                {currentUser.name}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Left Sidebar Navigation (Desktop fixed sidebar for Super Admin + Mobile Slide-over Drawer for ALL roles) */}
+        <>
+          {mobileMenuOpen && (
+            <div
+              className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] z-40 lg:hidden"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+          )}
+          <aside
+            className={`${
+              mobileMenuOpen
+                ? "fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] p-4 bg-white dark:bg-slate-900 shadow-2xl flex flex-col overflow-y-auto"
+                : "hidden"
+            } ${
+              isSuperAdmin
+                ? "lg:block lg:static lg:z-auto lg:w-60 lg:p-0 lg:bg-transparent lg:shadow-none"
+                : ""
+            } shrink-0 space-y-4`}
+          >
+            <div className="lg:hidden flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <span className="text-sm font-bold">เมนูระบบ</span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="lg:hidden space-y-1 pb-2 border-b border-slate-200 dark:border-slate-800">
+              <Link
+                href="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span>กลับหน้าแผนที่หลัก</span>
+              </Link>
+              {isSuperAdmin && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleForceSync();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <RefreshCw className="w-4 h-4 shrink-0" />
+                    <span>Force Sync ข้อมูล Sheet</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleExportCsv();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <Download className="w-4 h-4 shrink-0" />
+                    <span>Export สถานี CSV</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {isSuperAdmin && (
+              <div className="lg:rounded-2xl lg:bg-white lg:dark:bg-slate-900 lg:border lg:border-slate-200 lg:dark:border-slate-800 lg:p-3 space-y-4 lg:sticky lg:top-20 flex-1">
               {(
                 [
                   {
@@ -489,9 +541,20 @@ export function AdminDashboard({
                 </div>
               ))}
               </div>
-            </aside>
-          </>
-        )}
+            )}
+
+            <div className="lg:hidden pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-sm font-medium"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>ออกจากระบบ</span>
+              </button>
+            </div>
+          </aside>
+        </>
 
         {/* Main Workspace Content */}
         <div className="flex-1 min-w-0 space-y-5">

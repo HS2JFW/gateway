@@ -42,8 +42,8 @@ export function ApprovalProgressBar({
   }
 
   return (
-    <div className="w-full" aria-label="ความคืบหน้าการอนุมัติ 5 ขั้นตอน">
-      <div className="flex items-center justify-between gap-1">
+    <div className="w-full max-w-full overflow-hidden" aria-label="ความคืบหน้าการอนุมัติ 5 ขั้นตอน">
+      <div className="grid grid-cols-5 gap-1">
         {STEPS.map((step, idx) => {
           const isDone = rejectedAt === null ? idx <= completedUpTo : idx <= completedUpTo;
           const isRejected = rejectedAt === idx;
@@ -53,11 +53,11 @@ export function ApprovalProgressBar({
             idx === completedUpTo + 1;
 
           return (
-            <div key={step.key} className="flex-1 flex flex-col items-center relative">
+            <div key={step.key} className="min-w-0 flex flex-col items-center relative">
               {/* Connecting line */}
               {idx > 0 && (
                 <div
-                  className={`absolute top-3 right-1/2 w-full h-0.5 -z-0 ${
+                  className={`absolute top-3 -left-1/2 w-full h-0.5 z-0 ${
                     isDone
                       ? "bg-emerald-500"
                       : isRejected
@@ -69,7 +69,7 @@ export function ApprovalProgressBar({
 
               {/* Circle */}
               <div
-                className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold border-2 transition ${
+                className={`relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold border-2 transition shrink-0 ${
                   isRejected
                     ? "bg-rose-600 border-rose-600 text-white"
                     : isDone
@@ -90,8 +90,8 @@ export function ApprovalProgressBar({
 
               {/* Label */}
               <span
-                className={`mt-1.5 text-center leading-tight ${
-                  compact ? "text-[10px]" : "text-[11px]"
+                className={`mt-1.5 text-center leading-tight break-words w-full px-0.5 ${
+                  compact ? "text-[9px] sm:text-[10px]" : "text-[10px] sm:text-[11px]"
                 } ${
                   isRejected
                     ? "text-rose-600 dark:text-rose-400 font-semibold"

@@ -8,11 +8,14 @@ import {
   FileText,
   Info,
   LocateFixed,
+  LogOut,
   Map as MapIcon,
+  Menu,
   Moon,
   Radio,
   RotateCcw,
   Search,
+  Shield,
   SlidersHorizontal,
   Sun,
   Table2,
@@ -58,6 +61,7 @@ export function GatewayExplorer({
   const [showCoverage, setShowCoverage] = useState(true);
   const [coverageOpacity, setCoverageOpacity] = useState(0.7);
   const [showFilterPopover, setShowFilterPopover] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [filters, setFilters] = useState<GatewayFilters>({
     search: "",
@@ -293,9 +297,9 @@ export function GatewayExplorer({
     "w-full h-11 sm:h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-base sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
   return (
-    <div className="h-[100dvh] w-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
-      {/* Clean Modern Top Bar */}
-      <header className="h-14 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-3 z-30">
+    <div className="h-[100dvh] w-full max-w-full flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+      {/* Desktop Top Bar ONLY (hidden on mobile < md so map is 100% full-bleed) */}
+      <header className="hidden md:flex h-14 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 px-5 items-center justify-between gap-3 z-30">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
             <Radio className="w-4 h-4" />
@@ -398,16 +402,26 @@ export function GatewayExplorer({
       )}
 
       {/* Main Content Area (Full-bleed Map on Map Mode) */}
-      <main className="relative flex-1 min-h-0">
+      <main className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
         {/* Floating Search & Quick Filter Chips Bar (overlays Map; docked cleanly on Table/Summary) */}
         <div
           className={
             viewMode === "map"
               ? "absolute top-2.5 left-2.5 right-2.5 sm:top-3 sm:left-3 sm:right-14 z-20 pointer-events-none flex flex-col gap-2 max-w-3xl"
-              : "bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex flex-col gap-2 z-20"
+              : "shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex flex-col gap-2 z-20"
           }
         >
-          <div className="pointer-events-auto flex items-center gap-2">
+          <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 min-w-0">
+            {/* Mobile 3-line Hamburger Menu Button (replaces Top & Bottom bars on < md) */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="md:hidden h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-md text-slate-700 dark:text-slate-200 shrink-0"
+              aria-label="เปิดเมนู"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
             {/* Glassmorphic Search Input (full-width on mobile, 16px text prevents iOS zoom) */}
             <div className="relative flex-1 min-w-0 sm:max-w-md">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -738,7 +752,7 @@ export function GatewayExplorer({
         )}
 
         {viewMode === "table" && (
-          <div className="h-[calc(100%-108px)] pb-16 md:pb-0">
+          <div className="flex-1 min-h-0 overflow-hidden">
             <StationTableView
               stations={filteredStations}
               distancesById={distancesById}
@@ -750,7 +764,7 @@ export function GatewayExplorer({
         )}
 
         {viewMode === "summary" && (
-          <div className="h-[calc(100%-108px)] pb-16 md:pb-0">
+          <div className="flex-1 min-h-0 overflow-hidden">
             <SummaryView
               stations={filteredStations}
               networkColors={siteConfig.map.networkColors}
@@ -784,51 +798,155 @@ export function GatewayExplorer({
         />
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav
-        aria-label="เมนูหลักมือถือ"
-        className="md:hidden shrink-0 min-h-16 pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-5 z-30"
-      >
-        {(
-          [
-            ["map", "แผนที่", MapIcon],
-            ["table", "ตาราง", Table2],
-            ["summary", "สรุป", BarChart3],
-          ] as const
-        ).map(([mode, label, Icon]) => (
-          <button
-            key={mode}
-            type="button"
-            onClick={() => setViewMode(mode)}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-              viewMode === mode
-                ? "text-blue-600 dark:text-blue-400"
-                : "text-slate-500 dark:text-slate-400"
-            }`}
-          >
-            <Icon className="w-5 h-5" />
-            <span>{label}</span>
-          </button>
-        ))}
+      {/* Mobile Slide-over Hamburger Menu Drawer (< md) */}
+      {mobileMenuOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white dark:bg-slate-900 shadow-2xl flex flex-col">
+            <div className="px-4 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <Radio className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-bold text-sm truncate text-slate-900 dark:text-white">
+                    {siteConfig.site.title}
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    {stations.length} สถานีเชื่อมโยง
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="ปิดเมนู"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-        <Link
-          href="/apply"
-          className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400"
-        >
-          <FileText className="w-5 h-5" />
-          <span>AR-01</span>
-        </Link>
+            <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+              <div className="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                มุมมองข้อมูล
+              </div>
+              {(
+                [
+                  ["map", "แผนที่สถานี", MapIcon],
+                  ["table", "ตารางรายชื่อสถานี", Table2],
+                  ["summary", "สรุปภาพรวม & สถิติ", BarChart3],
+                ] as const
+              ).map(([mode, label, Icon]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setViewMode(mode);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-left transition ${
+                    viewMode === mode
+                      ? "bg-blue-600 text-white"
+                      : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              ))}
 
-        <Link
-          href={accountHref}
-          className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300"
-        >
-          <User className="w-5 h-5" />
-          <span className="truncate max-w-[64px]">
-            {currentUser ? currentUser.name.split(" ")[0] : "เข้าสู่ระบบ"}
-          </span>
-        </Link>
-      </nav>
+              <div className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                บริการคำขอตั้งสถานี
+              </div>
+              <Link
+                href="/apply"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/60"
+              >
+                <FileText className="w-4 h-4 shrink-0" />
+                <span>ยื่นแบบคำขอ AR-01</span>
+              </Link>
+
+              {currentUser && (
+                <Link
+                  href="/my-applications"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <User className="w-4 h-4 shrink-0" />
+                  <span>คำขอ AR-01 ของฉัน</span>
+                </Link>
+              )}
+
+              {currentUser && currentUser.role !== "applicant" && (
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <Shield className="w-4 h-4 shrink-0 text-blue-600" />
+                  <span>หน้าเจ้าหน้าที่ / Admin</span>
+                </Link>
+              )}
+
+              <div className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                การแสดงผล
+              </div>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <span className="flex items-center gap-3">
+                  {isDark ? (
+                    <Sun className="w-4 h-4 text-amber-400" />
+                  ) : (
+                    <Moon className="w-4 h-4" />
+                  )}
+                  <span>{isDark ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}</span>
+                </span>
+              </button>
+            </nav>
+
+            <div className="p-3 border-t border-slate-200 dark:border-slate-800 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              {currentUser ? (
+                <div className="space-y-2">
+                  <div className="px-3 text-xs text-slate-500 truncate">
+                    ผู้ใช้:{" "}
+                    <strong className="text-slate-800 dark:text-slate-200">
+                      {currentUser.name}
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch("/api/auth/logout", { method: "POST" });
+                      window.location.href = "/";
+                    }}
+                    className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-sm font-medium hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>ออกจากระบบ</span>
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
+                >
+                  <User className="w-4 h-4" />
+                  <span>เข้าสู่ระบบ</span>
+                </Link>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

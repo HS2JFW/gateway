@@ -29,6 +29,7 @@ import {
 } from "@/domain/ar01-types";
 import { latLngToMaidenhead } from "@/domain/maidenhead";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { MobileHamburgerMenu } from "@/components/nav/MobileHamburgerMenu";
 import { FrequencyCoordinationCard } from "@/components/rf/FrequencyCoordinationCard";
 import { PropagationPreviewCard } from "@/components/rf/PropagationPreviewCard";
 import { FEEDLINE_PRESETS } from "@/domain/rf-propagation";
@@ -316,9 +317,9 @@ export function Ar01FormWizard({
   }
 
   return (
-    <div className="min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24 sm:pb-12">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-20 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-24 sm:pb-12">
+      {/* Desktop Top Bar ONLY (hidden on mobile < md) */}
+      <header className="hidden md:flex sticky top-0 z-20 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 h-14 items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/"
@@ -347,7 +348,32 @@ export function Ar01FormWizard({
         </button>
       </header>
 
-      <div className="max-w-3xl mx-auto px-4 pt-6 space-y-5">
+      <div className="max-w-3xl w-full mx-auto px-3 sm:px-4 pt-3 md:pt-6 space-y-4 sm:space-y-5">
+        {/* Mobile Headerless Row: 3-line Hamburger + Compact Title + Reset */}
+        <div className="md:hidden flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <MobileHamburgerMenu
+              currentUser={initialUser}
+              activePath="/apply"
+            />
+            <div className="min-w-0">
+              <div className="text-sm font-bold truncate">ยื่นแบบ AR-01</div>
+              <div className="text-[11px] text-blue-600 dark:text-blue-400 font-medium truncate">
+                ขั้นที่ {step}/{STEPS.length} · {STEPS[step - 1]?.title}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleResetDraft}
+            className="h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-600 shrink-0"
+            title="ล้างข้อมูลร่าง"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>ล้างร่าง</span>
+          </button>
+        </div>
+
         {/* Optional User Session Banner */}
         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap text-xs">
           {initialUser ? (
