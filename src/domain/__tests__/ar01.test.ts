@@ -12,6 +12,7 @@ import {
   updateStationApplicationReview,
   verifyApplicationDownloadToken,
 } from "@/data/applications-repo";
+import { ensureAssociationAssetsDataDir } from "@/data/data-dir";
 import {
   updateUserByAdmin,
   upsertSocialUser,
@@ -173,12 +174,25 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     expect(verifyApplicationDownloadToken(fetched!.tokenHash, downloadToken)).toBe(true);
     expect(verifyApplicationDownloadToken(fetched!.tokenHash, "wrong-token")).toBe(false);
 
+    // Attach a real 1x1 PNG signature & association stamp and verify PDF generation embeds them
+    const tinyPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const assetsDir = ensureAssociationAssetsDataDir();
+    fs.writeFileSync(path.join(assetsDir, "test-sig.png"), tinyPng);
+    fs.writeFileSync(path.join(assetsDir, "test-stamp.png"), tinyPng);
+
     const updated = updateStationApplicationReview(record.referenceCode, {
       status: "association_approved",
       adminNote: "เอกสารครบถ้วน",
       association: {
         associationName: "สมาคมนักวิทยุสมัครเล่นแห่งประเทศไทยฯ",
         opinion: "เห็นควรอนุญาต",
+        signerName: "นายกสมาคมฯ",
+        signedDate: "2026-12-24",
+        signerSignatureFile: "test-sig.png",
+        associationStampFile: "test-stamp.png",
       },
     });
     expect(updated?.status).toBe("association_approved");

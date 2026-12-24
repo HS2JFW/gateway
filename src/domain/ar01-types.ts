@@ -176,6 +176,8 @@ export interface Ar01AssociationSection {
   signerName: string;
   signerCallsign: string;
   signedDate: string;
+  signerSignatureFile: string; // filename in /app/data/association-assets/
+  associationStampFile: string; // filename in /app/data/association-assets/
   // ส่วนที่ 10 บันทึกข้อความ
   memo: string;
 }
@@ -219,6 +221,8 @@ export const EMPTY_ASSOCIATION_SECTION: Ar01AssociationSection = {
   signerName: "",
   signerCallsign: "",
   signedDate: "",
+  signerSignatureFile: "",
+  associationStampFile: "",
   memo: "",
 };
 

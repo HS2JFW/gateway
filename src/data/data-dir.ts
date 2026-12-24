@@ -13,6 +13,10 @@ export function getLicensesDataDir(): string {
   return path.join(getDataDir(), "licenses");
 }
 
+export function getAssociationAssetsDataDir(): string {
+  return path.join(getDataDir(), "association-assets");
+}
+
 export function ensureDataDir(): string {
   const dir = getDataDir();
   if (!fs.existsSync(dir)) {
@@ -31,6 +35,14 @@ export function ensureCoverageDataDir(): string {
 
 export function ensureLicensesDataDir(): string {
   const dir = getLicensesDataDir();
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  return dir;
+}
+
+export function ensureAssociationAssetsDataDir(): string {
+  const dir = getAssociationAssetsDataDir();
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }

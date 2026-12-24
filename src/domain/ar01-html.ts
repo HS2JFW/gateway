@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { getAssociationAssetsDataDir } from "@/data/data-dir";
 import {
   formatThaiBuddhistDate,
   type StationApplicationRecord,
@@ -37,6 +38,26 @@ function getEmbeddedSarabunCss(): string {
     }
   `;
   return cachedFontCss;
+}
+
+function loadAssociationAssetDataUri(fileName: string | null | undefined): string {
+  const clean = fileName ? path.basename(fileName.trim()) : "";
+  if (!clean) return "";
+  try {
+    const filePath = path.join(getAssociationAssetsDataDir(), clean);
+    if (!fs.existsSync(filePath)) return "";
+    const ext = path.extname(clean).toLowerCase();
+    const mime =
+      ext === ".jpg" || ext === ".jpeg"
+        ? "image/jpeg"
+        : ext === ".webp"
+          ? "image/webp"
+          : "image/png";
+    const b64 = fs.readFileSync(filePath).toString("base64");
+    return `data:${mime};base64,${b64}`;
+  } catch {
+    return "";
+  }
 }
 
 function esc(value: string | null | undefined): string {
@@ -746,11 +767,27 @@ export function renderAr01Html(record: StationApplicationRecord): string {
       <tr>
         <td colspan="2" style="padding: 12px; vertical-align: top; height: 100mm;">
           <div style="font-weight: 700; margin-bottom: 8px;">ความเห็น</div>
-          <div style="min-height: 55mm; line-height: 1.7;">${escMultiline(a.opinion)}</div>
-          <div class="sig-block" style="margin-top: 8px;">
-            <div>ลงชื่อ ...........................................................................</div>
-            <div style="padding-left: 24px;">( ${a.signerName ? `<span class="val">${esc(a.signerName)}</span>` : "....................................................................."} )</div>
-            <div>วันที่ &nbsp;&nbsp;${a.signedDate ? `<span class="val">${esc(formatThaiBuddhistDate(a.signedDate))}</span>` : "............................................................"}</div>
+          <div style="min-height: 44mm; line-height: 1.7;">${escMultiline(a.opinion)}</div>
+          <div style="display: flex; align-items: flex-end; justify-content: flex-end; gap: 18px; margin-top: 8px;">
+            ${
+              loadAssociationAssetDataUri(a.associationStampFile)
+                ? `<div style="flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 32mm; height: 32mm;">
+                    <img src="${loadAssociationAssetDataUri(a.associationStampFile)}" alt="ตราประทับสมาคม" style="max-width: 32mm; max-height: 32mm; object-fit: contain; opacity: 0.92;" />
+                  </div>`
+                : ""
+            }
+            <div class="sig-block" style="margin-top: 0; margin-left: 0;">
+              <div style="position: relative; padding-top: ${loadAssociationAssetDataUri(a.signerSignatureFile) ? "15mm" : "0"};">
+                ${
+                  loadAssociationAssetDataUri(a.signerSignatureFile)
+                    ? `<img src="${loadAssociationAssetDataUri(a.signerSignatureFile)}" alt="ลายเซ็นผู้ลงนาม" style="position: absolute; left: 32px; bottom: 4px; max-width: 44mm; max-height: 16mm; object-fit: contain;" />`
+                    : ""
+                }
+                <div>ลงชื่อ ...........................................................................</div>
+              </div>
+              <div style="padding-left: 24px;">( ${a.signerName ? `<span class="val">${esc(a.signerName)}</span>` : "....................................................................."} )</div>
+              <div>วันที่ &nbsp;&nbsp;${a.signedDate ? `<span class="val">${esc(formatThaiBuddhistDate(a.signedDate))}</span>` : "............................................................"}</div>
+            </div>
           </div>
         </td>
       </tr>

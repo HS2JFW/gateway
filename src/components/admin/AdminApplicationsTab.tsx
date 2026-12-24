@@ -7,10 +7,13 @@ import {
   Download,
   FileCheck2,
   FileText,
+  History,
   Lock,
   Mail,
+  PenTool,
   RotateCcw,
   Save,
+  Stamp,
   Trash2,
   Upload,
   XCircle,
@@ -19,6 +22,7 @@ import type { SessionUser } from "@/data/session";
 import { FrequencyCoordinationCard } from "@/components/rf/FrequencyCoordinationCard";
 import { PropagationPreviewCard } from "@/components/rf/PropagationPreviewCard";
 import { ApprovalProgressBar } from "@/components/workflow/ApprovalProgressBar";
+import { SignaturePadModal } from "@/components/workflow/SignaturePadModal";
 import {
   AR01_ANALOG_FREQUENCIES,
   AR01_DIGITAL_FREQUENCIES,
@@ -87,6 +91,10 @@ export function AdminApplicationsTab({
   const [licExpire, setLicExpire] = useState("");
   const [licFile, setLicFile] = useState<File | null>(null);
   const [revisionReason, setRevisionReason] = useState("");
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [assetBusy, setAssetBusy] = useState(false);
+  const [hasLatestSignature, setHasLatestSignature] = useState(false);
+  const [hasLatestStamp, setHasLatestStamp] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -165,6 +173,104 @@ export function AdminApplicationsTab({
     currentUser.role === "admin" || currentUser.role === "control_association";
   const canDoNbtc =
     currentUser.role === "admin" || currentUser.role === "nbtc_officer";
+
+  useEffect(() => {
+    if (!canDoAssociation) return;
+    let cancelled = false;
+    fetch("/api/workflow/association-assets/latest")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { hasLatestSignature?: boolean; hasLatestStamp?: boolean } | null) => {
+        if (!cancelled && d) {
+          setHasLatestSignature(Boolean(d.hasLatestSignature));
+          setHasLatestStamp(Boolean(d.hasLatestStamp));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canDoAssociation]);
+
+  const handleUploadAssociationAsset = async (
+    kind: "signature" | "stamp",
+    file: File,
+  ) => {
+    if (!selected) return;
+    setAssetBusy(true);
+    try {
+      const formData = new FormData();
+      formData.append("kind", kind);
+      formData.append("file", file);
+      const res = await fetch(
+        `/api/workflow/applications/${encodeURIComponent(selected.referenceCode)}/association/assets`,
+        { method: "POST", body: formData },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        onNotify("error", data.error ?? "อัปโหลดรูปภาพไม่สำเร็จ");
+        return;
+      }
+      setItems((prev) =>
+        prev.map((i) =>
+          i.referenceCode === selected.referenceCode ? data.record : i,
+        ),
+      );
+      if (kind === "signature") setHasLatestSignature(true);
+      if (kind === "stamp") setHasLatestStamp(true);
+      onNotify(
+        "success",
+        kind === "signature"
+          ? "บันทึกลายเซ็นผู้ลงนามลงแบบ AR-01 แล้ว"
+          : "บันทึกตราประทับสมาคมลงแบบ AR-01 แล้ว",
+      );
+    } catch {
+      onNotify("error", "อัปโหลดรูปภาพไม่สำเร็จ");
+    } finally {
+      setAssetBusy(false);
+    }
+  };
+
+  const handleAssociationAssetAction = async (
+    kind: "signature" | "stamp",
+    action: "use_latest" | "remove",
+  ) => {
+    if (!selected) return;
+    setAssetBusy(true);
+    try {
+      const res = await fetch(
+        `/api/workflow/applications/${encodeURIComponent(selected.referenceCode)}/association/assets`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind, action }),
+        },
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        onNotify("error", data.error ?? "ดำเนินการไม่สำเร็จ");
+        return;
+      }
+      setItems((prev) =>
+        prev.map((i) =>
+          i.referenceCode === selected.referenceCode ? data.record : i,
+        ),
+      );
+      onNotify(
+        "success",
+        action === "remove"
+          ? kind === "signature"
+            ? "ลบลายเซ็นออกจากคำขอนี้แล้ว"
+            : "ลบตราประทับออกจากคำขอนี้แล้ว"
+          : kind === "signature"
+            ? "ดึงลายเซ็นล่าสุดของสมาคมฯ มาใส่ในคำขอนี้แล้ว"
+            : "ดึงตราประทับล่าสุดของสมาคมฯ มาใส่ในคำขอนี้แล้ว",
+      );
+    } catch {
+      onNotify("error", "ดำเนินการไม่สำเร็จ");
+    } finally {
+      setAssetBusy(false);
+    }
+  };
 
   const handleAssociationAction = async (
     action: "save_draft" | "approve" | "reject",
@@ -890,6 +996,156 @@ export function AdminApplicationsTab({
                   </div>
                   </fieldset>
 
+                  {/* Signer Signature & Association Stamp (Optional, embedded in AR-01 PDF Page 6) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    {/* Signer Signature */}
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                          <PenTool className="w-3.5 h-3.5 text-blue-600" />
+                          <span>ลายเซ็นผู้ลงนาม (ไม่บังคับ)</span>
+                        </span>
+                        {!assocLocked && selected.association.signerSignatureFile && (
+                          <button
+                            type="button"
+                            disabled={assetBusy}
+                            onClick={() =>
+                              handleAssociationAssetAction("signature", "remove")
+                            }
+                            className="text-[11px] text-rose-600 hover:underline"
+                          >
+                            ลบ
+                          </button>
+                        )}
+                      </div>
+
+                      {selected.association.signerSignatureFile ? (
+                        <div className="h-20 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white flex items-center justify-center p-2">
+                          <img
+                            src={`/api/workflow/association-assets/${encodeURIComponent(selected.association.signerSignatureFile)}`}
+                            alt="ลายเซ็นผู้ลงนาม"
+                            className="max-h-16 max-w-full object-contain"
+                          />
+                        </div>
+                      ) : (
+                        <div className="h-20 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/50 flex items-center justify-center text-[11px] text-slate-400">
+                          ยังไม่ได้แนบลายเซ็นผู้ลงนาม
+                        </div>
+                      )}
+
+                      {!assocLocked && (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            disabled={assetBusy}
+                            onClick={() => setShowSignaturePad(true)}
+                            className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-medium disabled:opacity-50"
+                          >
+                            <PenTool className="w-3 h-3" />
+                            <span>วาดลายเซ็น</span>
+                          </button>
+                          <label className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-medium cursor-pointer">
+                            <Upload className="w-3 h-3" />
+                            <span>อัปโหลดรูป</span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              disabled={assetBusy}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleUploadAssociationAsset("signature", f);
+                                e.target.value = "";
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                          {hasLatestSignature && (
+                            <button
+                              type="button"
+                              disabled={assetBusy}
+                              onClick={() =>
+                                handleAssociationAssetAction("signature", "use_latest")
+                              }
+                              className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-[11px] font-medium hover:bg-blue-50 dark:hover:bg-blue-950/40 disabled:opacity-50"
+                            >
+                              <History className="w-3 h-3" />
+                              <span>ใช้ลายเซ็นล่าสุด</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Association Stamp */}
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                          <Stamp className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>ตราประทับสมาคม (ไม่บังคับ)</span>
+                        </span>
+                        {!assocLocked && selected.association.associationStampFile && (
+                          <button
+                            type="button"
+                            disabled={assetBusy}
+                            onClick={() =>
+                              handleAssociationAssetAction("stamp", "remove")
+                            }
+                            className="text-[11px] text-rose-600 hover:underline"
+                          >
+                            ลบ
+                          </button>
+                        )}
+                      </div>
+
+                      {selected.association.associationStampFile ? (
+                        <div className="h-20 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-white flex items-center justify-center p-2">
+                          <img
+                            src={`/api/workflow/association-assets/${encodeURIComponent(selected.association.associationStampFile)}`}
+                            alt="ตราประทับสมาคม"
+                            className="max-h-16 max-w-full object-contain"
+                          />
+                        </div>
+                      ) : (
+                        <div className="h-20 rounded-lg border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/50 flex items-center justify-center text-[11px] text-slate-400">
+                          ยังไม่ได้แนบตราประทับสมาคม (แนะนำ PNG โปร่งใส)
+                        </div>
+                      )}
+
+                      {!assocLocked && (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <label className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-medium cursor-pointer">
+                            <Upload className="w-3 h-3" />
+                            <span>อัปโหลดตราประทับ</span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              disabled={assetBusy}
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleUploadAssociationAsset("stamp", f);
+                                e.target.value = "";
+                              }}
+                              className="hidden"
+                            />
+                          </label>
+                          {hasLatestStamp && (
+                            <button
+                              type="button"
+                              disabled={assetBusy}
+                              onClick={() =>
+                                handleAssociationAssetAction("stamp", "use_latest")
+                              }
+                              className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-medium hover:bg-indigo-50 dark:hover:bg-indigo-950/40 disabled:opacity-50"
+                            >
+                              <History className="w-3 h-3" />
+                              <span>ใช้ตราประทับล่าสุด</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   {!assocLocked && (
                   <div className="flex items-center gap-2 flex-wrap pt-1">
                     <button
@@ -1196,6 +1452,14 @@ export function AdminApplicationsTab({
           )}
         </div>
       </div>
+      <SignaturePadModal
+        open={showSignaturePad}
+        onClose={() => setShowSignaturePad(false)}
+        onSave={(file) => {
+          setShowSignaturePad(false);
+          handleUploadAssociationAsset("signature", file);
+        }}
+      />
     </section>
   );
 }
