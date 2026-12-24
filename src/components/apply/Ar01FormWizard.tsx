@@ -9,9 +9,11 @@ import {
   Download,
   FileText,
   LocateFixed,
+  PenTool,
   Radio,
   RotateCcw,
   Send,
+  Upload,
 } from "lucide-react";
 import {
   AR01_ANALOG_FREQUENCIES,
@@ -32,6 +34,7 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { MobileHamburgerMenu } from "@/components/nav/MobileHamburgerMenu";
 import { FrequencyCoordinationCard } from "@/components/rf/FrequencyCoordinationCard";
 import { PropagationPreviewCard } from "@/components/rf/PropagationPreviewCard";
+import { SignaturePadModal } from "@/components/workflow/SignaturePadModal";
 import { FEEDLINE_PRESETS } from "@/domain/rf-propagation";
 import { LocationPickerMap } from "./LocationPickerMap";
 import { ThaiAddressFields } from "./ThaiAddressFields";
@@ -161,6 +164,7 @@ export function Ar01FormWizard({
     createdAt: string;
   } | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
 
   // Restore draft from localStorage (skip when editing an NBTC-returned application)
   useEffect(() => {
@@ -195,15 +199,42 @@ export function Ar01FormWizard({
     }
   }, []);
 
-  // Auto-save draft (only for brand-new applications)
+  // Auto-save draft (only for brand-new applications; exclude large signature data URL)
   useEffect(() => {
     if (!hydrated || receipt || isRevisionMode) return;
     try {
-      window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
+      const { applicantSignatureDataUrl: _ignored, ...draftWithoutSig } = form;
+      void _ignored;
+      window.localStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify(draftWithoutSig),
+      );
     } catch {
       // ignore quota error
     }
-  }, [form, hydrated, receipt]);
+  }, [form, hydrated, receipt, isRevisionMode]);
+
+  const handleApplicantSignatureFile = (file: File) => {
+    if (file.size > 2 * 1024 * 1024) {
+      setError("ไฟล์ลายเซ็นผู้ขอต้องมีขนาดไม่เกิน 2 MB");
+      return;
+    }
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setError("รองรับเฉพาะไฟล์รูปภาพ PNG, JPG หรือ WebP เท่านั้น");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setError(null);
+        setForm((prev) => ({
+          ...prev,
+          applicantSignatureDataUrl: reader.result as string,
+        }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handlePickCoords = (lat: number, lng: number) => {
     const grid = latLngToMaidenhead(lat, lng) ?? "";
@@ -1662,6 +1693,69 @@ export function Ar01FormWizard({
                 />
               </div>
 
+              {/* Applicant Signature (Optional: Draw on screen or Upload PNG/JPG/WebP) */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                    <PenTool className="w-3.5 h-3.5 text-blue-600" />
+                    <span>ลายเซ็นผู้ขอรับอนุญาต (ส่วนที่ ๘ — ไม่บังคับ)</span>
+                  </div>
+                  {form.applicantSignatureDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          applicantSignatureDataUrl: "",
+                        }))
+                      }
+                      className="text-xs text-rose-600 hover:underline"
+                    >
+                      ลบลายเซ็น
+                    </button>
+                  )}
+                </div>
+
+                {form.applicantSignatureDataUrl ? (
+                  <div className="h-24 rounded-lg border border-slate-200 dark:border-slate-700 bg-white flex items-center justify-center p-2">
+                    <img
+                      src={form.applicantSignatureDataUrl}
+                      alt="ลายเซ็นผู้ขอรับอนุญาต"
+                      className="max-h-20 max-w-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="h-20 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-white/80 dark:bg-slate-900/50 flex items-center justify-center text-xs text-slate-400">
+                    ยังไม่ได้แนบลายเซ็น (สามารถวาดบนหน้าจอ อัปโหลดรูป หรือพิมพ์ PDF ไปเซ็นสดได้)
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setShowSignaturePad(true)}
+                    className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                  >
+                    <PenTool className="w-3.5 h-3.5" />
+                    <span>วาดลายเซ็นบนหน้าจอ</span>
+                  </button>
+                  <label className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>อัปโหลดรูปลายเซ็น (PNG/JPG)</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleApplicantSignatureFile(f);
+                        e.target.value = "";
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 ข้าพเจ้าเข้าใจและยินดีให้ความร่วมมือในการให้ข้อมูลเพิ่มเติม หากได้รับการร้องขอหรือการตรวจสอบการใช้งานความถี่ใกล้เคียง เพื่อการอนุญาตให้กับสถานีวิทยุสมัครเล่นอื่นๆ รวมถึงการร้องขอให้เปลี่ยนความถี่ในภายหลังที่ได้รับอนุญาต และขอรับรองว่าข้อมูลดังกล่าวข้างต้นเป็นความจริงทุกประการ
               </p>
@@ -1715,6 +1809,15 @@ export function Ar01FormWizard({
           </div>
         </div>
       </div>
+
+      <SignaturePadModal
+        open={showSignaturePad}
+        onClose={() => setShowSignaturePad(false)}
+        onSave={(file) => {
+          setShowSignaturePad(false);
+          handleApplicantSignatureFile(file);
+        }}
+      />
     </div>
   );
 }

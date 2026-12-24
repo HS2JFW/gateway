@@ -163,6 +163,7 @@ export interface Ar01FormPayload {
 
   // ส่วนที่ 8 รับรองเอกสาร
   submittedDateIso: string; // YYYY-MM-DD
+  applicantSignatureDataUrl?: string; // optional base64 data:image/(png|jpeg|webp);base64,...
 }
 
 export interface Ar01AssociationSection {
@@ -391,6 +392,24 @@ export function validateAr01Payload(
 
   const todayIso = new Date().toISOString().slice(0, 10);
 
+  let applicantSignatureDataUrl = "";
+  if (typeof p.applicantSignatureDataUrl === "string" && p.applicantSignatureDataUrl.trim()) {
+    const sig = p.applicantSignatureDataUrl.trim();
+    if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(sig)) {
+      return {
+        ok: false,
+        error: "รูปแบบไฟล์ลายเซ็นผู้ขอไม่ถูกต้อง (รองรับเฉพาะ PNG, JPG หรือ WebP)",
+      };
+    }
+    if (sig.length > 2_800_000) {
+      return {
+        ok: false,
+        error: "ไฟล์ลายเซ็นผู้ขอต้องมีขนาดไม่เกิน 2 MB",
+      };
+    }
+    applicantSignatureDataUrl = sig;
+  }
+
   return {
     ok: true,
     data: {
@@ -435,8 +454,51 @@ export function validateAr01Payload(
       coordinator2: cleanCoord(p.coordinator2),
       dtmfInstructions: (p.dtmfInstructions ?? "").toString().trim(),
       submittedDateIso: (p.submittedDateIso ?? todayIso).toString().trim() || todayIso,
+      ...(applicantSignatureDataUrl ? { applicantSignatureDataUrl } : {}),
     },
   };
+}
+
+export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  submitted: "ยื่นแบบคำขอ AR-01",
+  association_approved: "สมาคมฯ อนุมัติคำขอ",
+  association_rejected: "สมาคมฯ ไม่อนุมัติ",
+  association_signature_attached: "สมาคมฯ แนบลายเซ็นผู้ลงนาม",
+  association_stamp_attached: "สมาคมฯ แนบตราประทับสมาคม",
+  nbtc_revision_requested: "กสทช. ส่งกลับให้ผู้ขอแก้ไข",
+  applicant_revised_for_nbtc: "ผู้ขอแก้ไขและส่งตรงกลับ กสทช.",
+  license_issued: "กสทช. ออกใบอนุญาต",
+  nbtc_rejected: "กสทช. ไม่อนุมัติ",
+  email_association_sent: "ส่งอีเมลแจ้งสมาคมฯ",
+  email_nbtc_sent: "ส่งอีเมลแจ้ง กสทช.",
+  email_nbtc_revised_sent: "ส่งอีเมลแจ้ง กสทช. (ฉบับแก้ไข)",
+  email_revision_sent: "ส่งอีเมลแจ้งผู้ขอแก้ไข",
+  email_license_sent: "ส่งสำเนาใบอนุญาตทางอีเมล",
+  email_license_resent: "ส่งสำเนาใบอนุญาตซ้ำ",
+  email_reject_sent: "ส่งอีเมลแจ้งผล",
+};
+
+export function formatAuditShortTimestamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const parts = new Intl.DateTimeFormat("th-TH-u-ca-buddhist", {
+    timeZone: "Asia/Bangkok",
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("day")}/${get("month")}/${get("year")} ${get("hour")}:${get("minute")}`;
+}
+
+export function sanitizeAuditDetailForPublic(detail: string): string {
+  // Mask email addresses and phone numbers for PDPA compliance
+  return detail
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[protected-email]")
+    .replace(/\b0\d{1,2}[- ]?\d{3,4}[- ]?\d{3,4}\b/g, "[protected-phone]");
 }
 
 function escapeCsvCell(val: string | number | null | undefined): string {

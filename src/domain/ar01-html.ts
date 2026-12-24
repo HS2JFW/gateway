@@ -2,9 +2,21 @@ import fs from "fs";
 import path from "path";
 import { getAssociationAssetsDataDir } from "@/data/data-dir";
 import {
+  APPLICATION_STATUS_LABELS,
+  AUDIT_ACTION_LABELS,
+  formatAuditShortTimestamp,
   formatThaiBuddhistDate,
+  type ApplicationEvent,
   type StationApplicationRecord,
 } from "./ar01-types";
+import { computeApplicationIntegrityHash } from "./ar01-integrity";
+
+export interface Ar01PdfRenderMeta {
+  events?: ApplicationEvent[];
+  verifyUrl?: string;
+  qrSvg?: string;
+  integrityHash?: string;
+}
 import {
   computeAnalyticalPropagation,
   type PropagationEstimate,
@@ -79,15 +91,48 @@ function chk(checked: boolean): string {
   return `<span class="chk"></span>`;
 }
 
-function pageFooter(pageNumThai?: string): string {
+function buildAuditTrailSummary(
+  record: StationApplicationRecord,
+  events: ApplicationEvent[],
+): string {
+  const workflowEvents = events
+    .filter((ev) => !ev.action.endsWith("_skipped") && !ev.action.endsWith("_failed"))
+    .slice()
+    .reverse(); // chronological order
+
+  if (workflowEvents.length === 0) {
+    return `${formatAuditShortTimestamp(record.createdAt)} ยื่นแบบคำขอ AR-01`;
+  }
+
+  // Keep up to the 5 most recent workflow events so the footer stays crisp on 1–2 lines
+  const compact = workflowEvents.slice(-5);
+  return compact
+    .map((ev) => {
+      const label = AUDIT_ACTION_LABELS[ev.action] ?? ev.action;
+      return `${formatAuditShortTimestamp(ev.createdAt)} ${label}`;
+    })
+    .join(" → ");
+}
+
+function pageFooter(
+  pageNumThai: string | undefined,
+  auditHeader: string,
+  auditTrailLine: string,
+): string {
   const topNum = pageNumThai
     ? `<div class="page-num">${esc(pageNumThai)}</div>`
     : "";
   return `
     ${topNum}
     <div class="doc-footer">
-      <div class="footer-title">แบบคำขออนุญาตตั้งสถานีวิทยุสมัครเล่นที่เชื่อมโยงผ่านโครงข่ายอื่น (แบบ AR-01)</div>
-      <div class="footer-code">คท.0-566/00</div>
+      <div class="footer-audit">
+        <div class="footer-audit-meta">${esc(auditHeader)}</div>
+        <div class="footer-audit-trail">Audit Trail: ${esc(auditTrailLine)}</div>
+      </div>
+      <div class="footer-official">
+        <div class="footer-title">แบบคำขออนุญาตตั้งสถานีวิทยุสมัครเล่นที่เชื่อมโยงผ่านโครงข่ายอื่น (แบบ AR-01)</div>
+        <div class="footer-code">คท.0-566/00</div>
+      </div>
     </div>
   `;
 }
@@ -150,10 +195,18 @@ function renderPolarPropagationSvg(est: PropagationEstimate): string {
  * Renders the official 7-page A4 NBTC AR-01 (คท.0-566/00) HTML document
  * (Pages 1-6 official form + Page 7 RF Propagation Estimate Appendix).
  */
-export function renderAr01Html(record: StationApplicationRecord): string {
+export function renderAr01Html(
+  record: StationApplicationRecord,
+  meta: Ar01PdfRenderMeta = {},
+): string {
   const { payload: p, association: a } = record;
   const fontCss = getEmbeddedSarabunCss();
   const rfEst = computeAnalyticalPropagation(p);
+  const integrityHash = meta.integrityHash || computeApplicationIntegrityHash(record);
+  const auditHeader = `Ref: ${record.referenceCode} | Hash: ${integrityHash} | สถานะ: ${APPLICATION_STATUS_LABELS[record.status]}`;
+  const auditTrailLine = buildAuditTrailSummary(record, meta.events ?? []);
+  const renderFooter = (pageNumThai?: string) =>
+    pageFooter(pageNumThai, auditHeader, auditTrailLine);
 
   const stAddr = p.sameAddressAsApplicant
     ? { addressLine: "", subdistrict: "", district: "", province: "", postalCode: "" }
@@ -259,8 +312,39 @@ export function renderAr01Html(record: StationApplicationRecord): string {
     }
     .doc-footer {
       position: absolute;
-      bottom: 10mm;
+      bottom: 6mm;
+      left: 16mm;
       right: 16mm;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      border-top: 0.5px solid #cbd5e1;
+      padding-top: 3px;
+    }
+    .footer-audit {
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+      font-size: 8px;
+      line-height: 1.3;
+      color: #475569;
+    }
+    .footer-audit-meta {
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .footer-audit-trail {
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .footer-official {
+      flex-shrink: 0;
       text-align: right;
     }
     .footer-title {
@@ -357,7 +441,7 @@ export function renderAr01Html(record: StationApplicationRecord): string {
 
   <!-- ==================== PAGE 1 ==================== -->
   <section class="page">
-    ${pageFooter()}
+    ${renderFooter()}
     <table class="form-table" style="margin-bottom: 14px;">
       <tr>
         <td rowspan="2" class="center" style="width: 18%;">
@@ -451,7 +535,7 @@ export function renderAr01Html(record: StationApplicationRecord): string {
 
   <!-- ==================== PAGE 2 ==================== -->
   <section class="page">
-    ${pageFooter("-๒-")}
+    ${renderFooter("-๒-")}
     <table class="form-table" style="margin-bottom: 14px;">
       <tr><td colspan="4" class="sec-hdr">ส่วนที่ ๒ ข้อมูลผู้ขอรับอนุญาต</td></tr>
       <tr>
@@ -543,7 +627,7 @@ export function renderAr01Html(record: StationApplicationRecord): string {
 
   <!-- ==================== PAGE 3 ==================== -->
   <section class="page">
-    ${pageFooter("-๓-")}
+    ${renderFooter("-๓-")}
     <table class="form-table" style="margin-bottom: 12px;">
       <tr><td colspan="4" class="sec-hdr">ส่วนที่ ๔ ตำแหน่งที่ตั้งสถานี</td></tr>
       <tr>
@@ -648,7 +732,7 @@ export function renderAr01Html(record: StationApplicationRecord): string {
 
   <!-- ==================== PAGE 4 ==================== -->
   <section class="page">
-    ${pageFooter("-๔-")}
+    ${renderFooter("-๔-")}
     <table class="form-table" style="margin-bottom: 14px;">
       <tr>
         <td style="width: 36%;">ทิศทางของสายอากาศ (องศา) โดยทิศเหนือคือ ๐ องศา</td>
@@ -709,7 +793,7 @@ export function renderAr01Html(record: StationApplicationRecord): string {
 
   <!-- ==================== PAGE 5 ==================== -->
   <section class="page">
-    ${pageFooter("-๕-")}
+    ${renderFooter("-๕-")}
     <table class="form-table" style="margin-bottom: 18px;">
       <tr><td class="sec-hdr">ส่วนที่ ๗ วิธีการใช้งานสถานีจากความถี่วิทยุด้วย DTMF</td></tr>
       <tr>
@@ -732,11 +816,34 @@ export function renderAr01Html(record: StationApplicationRecord): string {
           <p style="margin: 0 0 18px 0;">
             ขอรับรองว่าข้อมูลดังกล่าวข้างต้นและเอกสารประกอบการยื่นแบบคำขอนี้ เป็นความจริงทุกประการ
           </p>
-          <div class="sig-block">
-            <div>ลงชื่อ ...........................................................................</div>
-            <div style="padding-left: 26px;">( <span class="val">${esc(p.applicantName)}</span> )</div>
-            <div>สัญญาณเรียกขาน &nbsp;&nbsp;<span class="val">${esc(p.applicantCallsign)}</span></div>
-            <div>วันที่ &nbsp;&nbsp;<span class="val">${esc(formatThaiBuddhistDate(p.submittedDateIso))}</span></div>
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0.75px solid #cbd5e1; border-radius: 6px; background: #f8fafc;">
+              ${
+                meta.qrSvg
+                  ? `<div style="width: 24mm; height: 24mm; flex-shrink: 0;">${meta.qrSvg}</div>`
+                  : ""
+              }
+              <div style="font-size: 9px; line-height: 1.35; color: #334155;">
+                <div style="font-weight: 700; color: #0f172a;">QR ตรวจสอบย้อนกลับ</div>
+                <div>Ref: ${esc(record.referenceCode)}</div>
+                <div>Hash: ${esc(integrityHash)}</div>
+                <div style="color: #64748b;">สแกนเพื่อยืนยันสถานะเอกสาร</div>
+              </div>
+            </div>
+
+            <div class="sig-block" style="margin-top: 0; margin-left: 0;">
+              <div style="position: relative; padding-top: ${p.applicantSignatureDataUrl ? "15mm" : "0"};">
+                ${
+                  p.applicantSignatureDataUrl
+                    ? `<img src="${esc(p.applicantSignatureDataUrl)}" alt="ลายเซ็นผู้ขอรับอนุญาต" style="position: absolute; left: 32px; bottom: 4px; max-width: 44mm; max-height: 16mm; object-fit: contain;" />`
+                    : ""
+                }
+                <div>ลงชื่อ ...........................................................................</div>
+              </div>
+              <div style="padding-left: 26px;">( <span class="val">${esc(p.applicantName)}</span> )</div>
+              <div>สัญญาณเรียกขาน &nbsp;&nbsp;<span class="val">${esc(p.applicantCallsign)}</span></div>
+              <div>วันที่ &nbsp;&nbsp;<span class="val">${esc(formatThaiBuddhistDate(p.submittedDateIso))}</span></div>
+            </div>
           </div>
         </td>
       </tr>
@@ -745,7 +852,7 @@ export function renderAr01Html(record: StationApplicationRecord): string {
 
   <!-- ==================== PAGE 6 ==================== -->
   <section class="page">
-    ${pageFooter("-๖-")}
+    ${renderFooter("-๖-")}
     <table class="form-table" style="margin-bottom: 18px;">
       <tr><td colspan="2" class="sec-hdr">ส่วนที่ ๙ ส่วนของสมาคมวิทยุสมัครเล่น</td></tr>
       <tr>
@@ -805,7 +912,7 @@ export function renderAr01Html(record: StationApplicationRecord): string {
 
   <!-- ==================== PAGE 7 — RF PROPAGATION APPENDIX ==================== -->
   <section class="page">
-    ${pageFooter("-๗-")}
+    ${renderFooter("-๗-")}
     <table class="form-table" style="margin-bottom: 12px;">
       <tr><td class="sec-hdr">ภาคผนวก — แผนภูมิคาดการณ์การแพร่กระจายคลื่นเบื้องต้น (Propagation Estimate)</td></tr>
       <tr>

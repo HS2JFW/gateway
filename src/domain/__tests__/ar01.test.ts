@@ -18,6 +18,8 @@ import {
   upsertSocialUser,
 } from "@/data/users-repo";
 import { generateAr01Pdf } from "@/domain/ar01-pdf";
+import { computeApplicationIntegrityHash } from "@/domain/ar01-integrity";
+import { renderAr01Html } from "@/domain/ar01-html";
 import { AR01_FREQUENCY_OPTIONS } from "@/domain/ar01-frequencies";
 import {
   canApplicantEditApplication,
@@ -166,8 +168,14 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "gatewaymap-ar01-"));
     process.env.DATA_DIR = tempDir;
 
-    const { record, downloadToken } = createStationApplication(SAMPLE_PAYLOAD);
+    const tinyPngDataUrl =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const { record, downloadToken } = createStationApplication({
+      ...SAMPLE_PAYLOAD,
+      applicantSignatureDataUrl: tinyPngDataUrl,
+    });
     expect(record.referenceCode).toMatch(/^AR01-/);
+    expect(computeApplicationIntegrityHash(record)).toMatch(/^[A-F0-9]{16}$/);
 
     const fetched = getStationApplicationByRef(record.referenceCode);
     expect(fetched).not.toBeNull();
@@ -229,6 +237,16 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
         updated!,
       ),
     ).toBe(true);
+
+    // Verify HTML includes Audit Trail in footer, QR code container, and applicant signature
+    const renderedHtml = renderAr01Html(updated!, {
+      events: [],
+      qrSvg: "<svg>QR</svg>",
+      integrityHash: computeApplicationIntegrityHash(updated!),
+    });
+    expect(renderedHtml).toContain("Audit Trail:");
+    expect(renderedHtml).toContain("QR ตรวจสอบย้อนกลับ");
+    expect(renderedHtml).toContain(tinyPngDataUrl);
 
     const pdfBytes = await generateAr01Pdf(updated!);
     expect(pdfBytes.length).toBeGreaterThan(15_000);

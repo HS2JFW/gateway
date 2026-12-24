@@ -1,6 +1,10 @@
 import fs from "fs";
 import puppeteer from "puppeteer-core";
+import QRCode from "qrcode";
+import { getApplicationEvents } from "@/data/applications-repo";
+import { getDecryptedOAuthConfig } from "@/data/config-store";
 import { renderAr01Html } from "./ar01-html";
+import { computeApplicationIntegrityHash } from "./ar01-integrity";
 import type { StationApplicationRecord } from "./ar01-types";
 
 function resolveChromiumExecutable(): string {
@@ -33,13 +37,31 @@ function resolveChromiumExecutable(): string {
 }
 
 /**
- * Generates the official 6-page NBTC AR-01 (คท.0-566/00) PDF via Headless Chromium
- * so Thai OpenType GPOS vowels and tone marks are shaped accurately by HarfBuzz.
+ * Generates the official 7-page NBTC AR-01 (คท.0-566/00) PDF via Headless Chromium
+ * with Audit Trail embedded in every page footer and a verification QR code on Page 5.
  */
 export async function generateAr01Pdf(
   record: StationApplicationRecord,
 ): Promise<Uint8Array> {
-  const html = renderAr01Html(record);
+  const events = getApplicationEvents(record.referenceCode);
+  const integrityHash = computeApplicationIntegrityHash(record);
+  const baseUrl =
+    getDecryptedOAuthConfig().publicBaseUrl?.replace(/\/+$/, "") ||
+    "https://gateway.myham.club";
+  const verifyUrl = `${baseUrl}/verify/${encodeURIComponent(record.referenceCode)}`;
+  const qrSvg = await QRCode.toString(verifyUrl, {
+    type: "svg",
+    margin: 1,
+    width: 96,
+    color: { dark: "#0f172a", light: "#ffffff" },
+  });
+
+  const html = renderAr01Html(record, {
+    events,
+    verifyUrl,
+    qrSvg,
+    integrityHash,
+  });
   const executablePath = resolveChromiumExecutable();
 
   const browser = await puppeteer.launch({
