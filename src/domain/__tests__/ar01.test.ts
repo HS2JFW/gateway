@@ -21,7 +21,11 @@ import { generateAr01Pdf } from "@/domain/ar01-pdf";
 import { computeApplicationIntegrityHash } from "@/domain/ar01-integrity";
 import { renderAr01Html } from "@/domain/ar01-html";
 import { mergeApplicationsIntoStations } from "@/domain/ar01-map-merge";
-import { AR01_FREQUENCY_OPTIONS } from "@/domain/ar01-frequencies";
+import {
+  AR01_CTCSS_TONE_OPTIONS,
+  AR01_FREQUENCY_OPTIONS,
+  isValidCtcssTone,
+} from "@/domain/ar01-frequencies";
 import {
   canApplicantEditApplication,
   computeLicenseExpiryIso,
@@ -143,6 +147,20 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     expect(AR01_FREQUENCY_OPTIONS).toHaveLength(16);
     expect(AR01_FREQUENCY_OPTIONS[0].value).toBe("145.5500 MHz (V74 Digital)");
     expect(AR01_FREQUENCY_OPTIONS[15].value).toBe("146.2750 MHz (V89 Analog)");
+    expect(AR01_CTCSS_TONE_OPTIONS).toEqual([
+      "67.0 Hz",
+      "71.9 Hz",
+      "77.0 Hz",
+      "82.5 Hz",
+      "88.5 Hz",
+      "94.8 Hz",
+      "103.5 Hz",
+      "110.9 Hz",
+      "118.8 Hz",
+    ]);
+    expect(isValidCtcssTone("")).toBe(true);
+    expect(isValidCtcssTone("77.0 Hz")).toBe(true);
+    expect(isValidCtcssTone("123.0 Hz")).toBe(false);
   });
 
   it("formats Thai Buddhist dates and computes 2-year license expiry", () => {

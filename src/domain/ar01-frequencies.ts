@@ -30,3 +30,21 @@ export const AR01_DIGITAL_FREQUENCIES = AR01_FREQUENCY_OPTIONS.filter(
 export const AR01_ANALOG_FREQUENCIES = AR01_FREQUENCY_OPTIONS.filter(
   (f) => f.mode === "Analog",
 );
+
+export const AR01_CTCSS_TONE_OPTIONS: readonly string[] = [
+  "67.0 Hz",
+  "71.9 Hz",
+  "77.0 Hz",
+  "82.5 Hz",
+  "88.5 Hz",
+  "94.8 Hz",
+  "103.5 Hz",
+  "110.9 Hz",
+  "118.8 Hz",
+];
+
+export function isValidCtcssTone(value: string): boolean {
+  const clean = value.trim();
+  if (!clean) return true;
+  return AR01_CTCSS_TONE_OPTIONS.includes(clean);
+}

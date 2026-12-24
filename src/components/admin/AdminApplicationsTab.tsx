@@ -25,6 +25,7 @@ import { ApprovalProgressBar } from "@/components/workflow/ApprovalProgressBar";
 import { SignaturePadModal } from "@/components/workflow/SignaturePadModal";
 import {
   AR01_ANALOG_FREQUENCIES,
+  AR01_CTCSS_TONE_OPTIONS,
   AR01_DIGITAL_FREQUENCIES,
   AR01_FREQUENCY_OPTIONS,
 } from "@/domain/ar01-frequencies";
@@ -1280,13 +1281,24 @@ export function AdminApplicationsTab({
                       <label className="block text-[11px] text-slate-500 mb-1">
                         CTCSS Tone
                       </label>
-                      <input
-                        type="text"
+                      <select
                         value={licCtcss}
                         onChange={(e) => setLicCtcss(e.target.value)}
-                        placeholder="เช่น 77.0 Hz"
                         className={`${inputClass} font-mono`}
-                      />
+                      >
+                        <option value="">-- ไม่ระบุ / ไม่ใช้โทน --</option>
+                        {licCtcss &&
+                          !AR01_CTCSS_TONE_OPTIONS.includes(licCtcss) && (
+                            <option value={licCtcss}>
+                              {licCtcss} (ค่าเดิม)
+                            </option>
+                          )}
+                        {AR01_CTCSS_TONE_OPTIONS.map((tone) => (
+                          <option key={tone} value={tone}>
+                            {tone}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <div>
                       <label className="block text-[11px] text-slate-500 mb-1">

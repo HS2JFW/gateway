@@ -13,6 +13,7 @@ import {
   notifyLicenseIssued,
 } from "@/data/mailer";
 import { getCurrentSessionUser } from "@/data/session";
+import { isValidCtcssTone } from "@/domain/ar01-frequencies";
 import {
   isNbtcSectionLocked,
   type StationLicenseInfo,
@@ -188,6 +189,17 @@ export async function POST(
     fs.writeFileSync(path.join(dir, storedFileName), buffer);
   }
 
+  const rawCtcssTone = formData.get("ctcssTone")?.toString().trim() || "";
+  if (!isValidCtcssTone(rawCtcssTone)) {
+    return NextResponse.json(
+      {
+        error:
+          "กรุณาเลือก CTCSS Tone จากค่ามาตรฐานที่กำหนดเท่านั้น (67.0, 71.9, 77.0, 82.5, 88.5, 94.8, 103.5, 110.9, 118.8 Hz)",
+      },
+      { status: 400 },
+    );
+  }
+
   const now = new Date().toISOString();
   const licenseInfo: StationLicenseInfo = {
     licenseNumber: formData.get("licenseNumber")?.toString().trim() || "",
@@ -197,7 +209,7 @@ export async function POST(
     assignedFrequency:
       formData.get("assignedFrequency")?.toString().trim() ||
       found.record.payload.expectedFrequency1,
-    ctcssTone: formData.get("ctcssTone")?.toString().trim() || "",
+    ctcssTone: rawCtcssTone,
     licensedDate: formData.get("licensedDate")?.toString().trim() || "",
     licenseExpireDate:
       formData.get("licenseExpireDate")?.toString().trim() || "",
