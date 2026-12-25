@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, Save, Trash2, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Plus, Save, Search, Trash2, Users, X } from "lucide-react";
 import {
   USER_ROLE_LABELS,
   type UserRecord,
@@ -20,8 +20,44 @@ export function AdminUsersTab({
   onNotify,
 }: AdminUsersTabProps) {
   const [users, setUsers] = useState<UserRecord[]>(initialUsers);
+  const [roleTab, setRoleTab] = useState<"all" | UserRole>("all");
+  const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [savingId, setSavingId] = useState<number | null>(null);
+
+  const roleCounts = useMemo(() => {
+    const counts: Record<"all" | UserRole, number> = {
+      all: users.length,
+      admin: 0,
+      nbtc_officer: 0,
+      control_association: 0,
+      applicant: 0,
+    };
+    for (const u of users) {
+      if (u.role in counts) counts[u.role] += 1;
+    }
+    return counts;
+  }, [users]);
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleTab !== "all" && u.role !== roleTab) return false;
+      if (!q) return true;
+      const haystack = [
+        u.name,
+        u.email,
+        u.callsign,
+        u.associationName,
+        u.associationEmail,
+        u.provider,
+        u.assignedProvinces.join(" "),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [users, roleTab, search]);
 
   // New local user form
   const [newEmail, setNewEmail] = useState("");
@@ -185,18 +221,85 @@ export function AdminUsersTab({
         </div>
       </div>
 
-      {/* Users List */}
+      {/* Users List with Role Tabs & Real-time Search */}
       <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 text-sm font-bold">
-          บัญชีผู้ใช้ทั้งหมด ({users.length})
+        <div className="p-4 sm:px-5 border-b border-slate-200 dark:border-slate-800 space-y-3">
+          {/* Role Group Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {(
+              [
+                ["all", "ทั้งหมด"],
+                ["admin", "ผู้ดูแลระบบ"],
+                ["nbtc_officer", "เจ้าหน้าที่ กสทช."],
+                ["control_association", "สมาคมฯ ควบคุมข่าย"],
+                ["applicant", "ผู้ขอรับอนุญาต"],
+              ] as const
+            ).map(([tabId, label]) => {
+              const active = roleTab === tabId;
+              return (
+                <button
+                  key={tabId}
+                  type="button"
+                  onClick={() => setRoleTab(tabId)}
+                  className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition ${
+                    active
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  <span>{label}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-white dark:bg-slate-900 text-slate-500"
+                    }`}
+                  >
+                    {roleCounts[tabId]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search Input */}
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหาชื่อ, อีเมล, Callsign, ชื่อสมาคมฯ, จังหวัด, Google/LINE..."
+                className="w-full h-9 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600"
+                  aria-label="ล้างคำค้นหา"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="text-xs text-slate-500 shrink-0">
+              แสดง <strong className="font-mono">{filteredUsers.length}</strong> จาก{" "}
+              <span className="font-mono">{users.length}</span> บัญชี
+            </div>
+          </div>
         </div>
+
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {users.length === 0 ? (
+          {filteredUsers.length === 0 ? (
             <div className="px-5 py-8 text-center text-xs text-slate-500">
-              ยังไม่มีบัญชีผู้ใช้ในฐานข้อมูล
+              {users.length === 0
+                ? "ยังไม่มีบัญชีผู้ใช้ในฐานข้อมูล"
+                : "ไม่พบบัญชีผู้ใช้ที่ตรงกับเงื่อนไขการค้นหา"}
             </div>
           ) : (
-            users.map((u) => {
+            filteredUsers.map((u) => {
               const isEditing = editingId === u.id;
               return (
                 <div key={u.id} className="p-4 sm:px-5 space-y-3">
