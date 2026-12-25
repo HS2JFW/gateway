@@ -539,10 +539,10 @@ export function renderAr01Html(
         </td>
       </tr>
       <tr>
-        <td style="font-size: 11px; line-height: 1.5;">
+        <td style="font-size: 11px; line-height: 1.7;">
           <div class="center" style="font-weight: 700;">สำหรับเจ้าหน้าที่</div>
-          <div>เอกสารเลขที่ <span class="val">${esc(a.documentNumber || record.referenceCode)}</span></div>
-          <div>วันที่ <span class="val">${esc(a.documentDate || formatThaiBuddhistDate(p.submittedDateIso))}</span></div>
+          <div>เอกสารเลขที่ .................................</div>
+          <div>วันที่ ............................................</div>
         </td>
       </tr>
     </table>

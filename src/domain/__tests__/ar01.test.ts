@@ -281,6 +281,7 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     expect(renderedHtml).toContain("QR ตรวจสอบย้อนกลับ");
     expect(renderedHtml).toContain(tinyPngDataUrl);
     expect(renderedHtml).toContain("OpenStreetMap contributors");
+    expect(renderedHtml).toContain("<div>เอกสารเลขที่ .................................</div>");
 
     const pdfBytes = await generateAr01Pdf(updated!);
     expect(pdfBytes.length).toBeGreaterThan(15_000);

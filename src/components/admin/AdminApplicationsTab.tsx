@@ -830,7 +830,7 @@ export function AdminApplicationsTab({
 
                   <fieldset disabled={assocLocked} className="space-y-3 disabled:opacity-75">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="block text-[11px] text-slate-500 mb-1">
                         สมาคมวิทยุสมัครเล่นที่รับเอกสาร
                       </label>
@@ -846,25 +846,6 @@ export function AdminApplicationsTab({
                             association: {
                               ...r.association,
                               associationName: e.target.value,
-                            },
-                          }))
-                        }
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-500 mb-1">
-                        เลขที่เอกสาร (สำหรับเจ้าหน้าที่)
-                      </label>
-                      <input
-                        type="text"
-                        value={selected.association.documentNumber}
-                        onChange={(e) =>
-                          updateSelectedLocal((r) => ({
-                            ...r,
-                            association: {
-                              ...r.association,
-                              documentNumber: e.target.value,
                             },
                           }))
                         }
