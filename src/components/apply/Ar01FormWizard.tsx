@@ -178,6 +178,8 @@ export function Ar01FormWizard({
   } | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [detectingProvince, setDetectingProvince] = useState(false);
+  const [detectedHint, setDetectedHint] = useState<string | null>(null);
 
   // Restore draft from localStorage (skip when editing or renewing from an existing application)
   useEffect(() => {
@@ -257,6 +259,50 @@ export function Ar01FormWizard({
       longitude: lng.toFixed(6),
       gridLocator: grid || prev.gridLocator,
     }));
+
+    // Auto-detect Thai province & station address from pinned coordinates
+    if (isRevisionMode) return;
+    setDetectingProvince(true);
+    setDetectedHint(null);
+    fetch(
+      `/api/reverse-geocode?lat=${encodeURIComponent(lat.toFixed(6))}&lng=${encodeURIComponent(lng.toFixed(6))}`,
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            ok?: boolean;
+            province?: string;
+            district?: string;
+            subdistrict?: string;
+            postalCode?: string;
+          } | null,
+        ) => {
+          if (!data?.ok || !data.province) return;
+          setDetectedHint(`ตรวจพบจากหมุด: จ.${data.province}`);
+          setForm((prev) => ({
+            ...prev,
+            stationProvince: data.province || prev.stationProvince,
+            ...(!prev.sameAddressAsApplicant
+              ? {
+                  stationAddress: {
+                    ...prev.stationAddress,
+                    postalCode:
+                      prev.stationAddress.postalCode || data.postalCode || "",
+                    province:
+                      prev.stationAddress.province || data.province || "",
+                    district:
+                      prev.stationAddress.district || data.district || "",
+                    subdistrict:
+                      prev.stationAddress.subdistrict || data.subdistrict || "",
+                  },
+                }
+              : {}),
+          }));
+        },
+      )
+      .catch(() => {})
+      .finally(() => setDetectingProvince(false));
   };
 
   const handleUseGps = () => {
@@ -725,11 +771,19 @@ export function Ar01FormWizard({
                         </option>
                       ))}
                     </select>
-                    {isRevisionMode && (
+                    {isRevisionMode ? (
                       <div className="mt-1 text-[10px] text-slate-500">
                         ล็อกจังหวัดตามที่สมาคมฯ รับรองไว้แล้ว
                       </div>
-                    )}
+                    ) : detectingProvince ? (
+                      <div className="mt-1 text-[10px] text-blue-600 dark:text-blue-400">
+                        กำลังตรวจหาจังหวัดจากพิกัดหมุด...
+                      </div>
+                    ) : detectedHint ? (
+                      <div className="mt-1 text-[10px] text-emerald-600 dark:text-emerald-400">
+                        {detectedHint}
+                      </div>
+                    ) : null}
                   </div>
                   <div>
                     <label className={labelClass}>Latitude (WGS84) *</label>
