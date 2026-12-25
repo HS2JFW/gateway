@@ -5,10 +5,12 @@ import {
   type StationTypeOption,
 } from "./ar01-types";
 import { getRegionForProvince, normalizeProvince } from "./thailand-regions";
+import { computeAnalyticalPropagation } from "./rf-propagation";
 import type {
   GatewayStation,
   StationApplicationSummary,
   StationBand,
+  StationPropagationTier,
 } from "./types";
 
 const PUBLIC_MAP_STATUSES: ApplicationStatus[] = [
@@ -156,6 +158,22 @@ export function mergeApplicationsIntoStations(
 
     const summary = buildApplicationSummary(app);
 
+    const consentAgree = app.payload.locationConsent === "agree";
+    let propagationTiers: StationPropagationTier[] | undefined;
+    if (consentAgree) {
+      const est = computeAnalyticalPropagation(app.payload);
+      if (est.valid && est.tiers.length > 0) {
+        propagationTiers = est.tiers.map((t) => ({
+          id: t.id,
+          label: t.label,
+          color: t.color,
+          fillOpacity: t.fillOpacity,
+          maxRadiusKm: t.maxRadiusKm,
+          polygon: t.polygon,
+        }));
+      }
+    }
+
     // If this callsign already exists in Google Sheet, enrich it without duplicating the pin
     const existingIdx = indexByCallsign.get(displayCallsign);
     if (existingIdx !== undefined) {
@@ -163,6 +181,7 @@ export function mergeApplicationsIntoStations(
       result[existingIdx] = {
         ...existing,
         application: summary,
+        ...(propagationTiers ? { propagationTiers } : {}),
         licensedDateRaw:
           existing.licensedDateRaw || summary.licensedDate || "",
         licenseExpireDateRaw:
@@ -177,7 +196,6 @@ export function mergeApplicationsIntoStations(
       app.license?.assignedFrequency || app.payload.expectedFrequency1 || "",
     );
 
-    const consentAgree = app.payload.locationConsent === "agree";
     const parsedLat = Number(app.payload.latitude);
     const parsedLng = Number(app.payload.longitude);
     const hasValidCoords =
@@ -220,6 +238,7 @@ export function mergeApplicationsIntoStations(
       licenseExpireDateIso: app.license?.licenseExpireDate || null,
       coverageArea: "",
       coverageOverlay: null,
+      ...(propagationTiers ? { propagationTiers } : {}),
       application: summary,
       qualityIssues: [],
     };

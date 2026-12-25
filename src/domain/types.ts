@@ -2,6 +2,15 @@ import type { ApplicationStatus } from "./ar01-types";
 
 export type CoordinateSource = "sheet" | "locator_fallback" | "missing";
 
+export interface StationPropagationTier {
+  id: "strong" | "good" | "fringe";
+  label: string;
+  color: string;
+  fillOpacity: number;
+  maxRadiusKm: number;
+  polygon: [number, number][]; // [lng, lat][] closed ring
+}
+
 export interface StationApplicationSummary {
   referenceCode: string;
   status: ApplicationStatus;
@@ -87,6 +96,12 @@ export interface GatewayStation {
 
   coverageArea: string;
   coverageOverlay: CoverageOverlay | null;
+
+  /** PDPA privacy metadata when exact coordinates are masked on the server */
+  locationMasked?: boolean;
+  privacyRadiusKm?: number;
+  /** Optional RF propagation contour polygons (e.g. from AR-01 technical data) */
+  propagationTiers?: StationPropagationTier[];
 
   application?: StationApplicationSummary | null;
 

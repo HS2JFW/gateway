@@ -60,6 +60,7 @@ export function GatewayExplorer({
   const [geoError, setGeoError] = useState<string | null>(null);
   const [showCoverage, setShowCoverage] = useState(true);
   const [coverageOpacity, setCoverageOpacity] = useState(0.7);
+  const [showPropagationZones, setShowPropagationZones] = useState(false);
   const [showFilterPopover, setShowFilterPopover] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -602,6 +603,9 @@ export function GatewayExplorer({
               isDarkTheme={isDark}
               showCoverage={showCoverage}
               coverageOpacity={coverageOpacity}
+              pdpaLocationPrivacy={siteConfig.map.pdpaLocationPrivacy}
+              showPropagationZones={showPropagationZones}
+              onTogglePropagationZones={setShowPropagationZones}
               defaultBasemap={siteConfig.map.defaultBasemap}
               defaultCenter={[
                 siteConfig.map.defaultCenterLng,
@@ -691,6 +695,8 @@ export function GatewayExplorer({
           }
           showCoverage={showCoverage}
           coverageOpacity={coverageOpacity}
+          showPropagationZones={showPropagationZones}
+          onTogglePropagationZones={setShowPropagationZones}
           networkColors={siteConfig.map.networkColors}
           reportIssueUrl={siteConfig.site.reportIssueUrl}
           onToggleCoverage={setShowCoverage}

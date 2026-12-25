@@ -28,6 +28,8 @@ interface StationDetailDrawerProps {
   distanceKm: number | null;
   showCoverage: boolean;
   coverageOpacity: number;
+  showPropagationZones?: boolean;
+  onTogglePropagationZones?: (show: boolean) => void;
   networkColors?: Record<string, string>;
   reportIssueUrl?: string;
   onToggleCoverage: (show: boolean) => void;
@@ -40,6 +42,8 @@ export function StationDetailDrawer({
   distanceKm,
   showCoverage,
   coverageOpacity,
+  showPropagationZones = false,
+  onTogglePropagationZones,
   networkColors,
   reportIssueUrl,
   onToggleCoverage,
@@ -71,7 +75,9 @@ export function StationDetailDrawer({
   };
 
   const googleMapsUrl =
-    station.latitude !== null && station.longitude !== null
+    !station.locationMasked &&
+    station.latitude !== null &&
+    station.longitude !== null
       ? `https://www.google.com/maps/search/?api=1&query=${station.latitude},${station.longitude}`
       : null;
 
@@ -294,6 +300,45 @@ export function StationDetailDrawer({
           </div>
         )}
 
+        {/* Propagation Estimate Footprint Toggle (replace blurred radius circle with RF propagation contours) */}
+        {station.propagationTiers &&
+          station.propagationTiers.length > 0 &&
+          onTogglePropagationZones && (
+            <div className="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-indigo-900 dark:text-indigo-200 inline-flex items-center gap-1.5">
+                  <Radar className="w-4 h-4 text-indigo-600" />
+                  <span>การแพร่กระจายคลื่น (Propagation)</span>
+                </span>
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-800 dark:text-indigo-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showPropagationZones}
+                    onChange={(e) => onTogglePropagationZones(e.target.checked)}
+                    className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>แสดงแทนวงกลมรัศมี</span>
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2 text-[11px] text-indigo-900/80 dark:text-indigo-300">
+                {station.propagationTiers
+                  .slice()
+                  .reverse()
+                  .map((t) => (
+                    <span key={t.id} className="inline-flex items-center gap-1">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: t.color }}
+                      />
+                      <span>
+                        {t.label}: ~{t.maxRadiusKm} กม.
+                      </span>
+                    </span>
+                  ))}
+              </div>
+            </div>
+          )}
+
         {/* Primary Radio Parameters */}
         <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -410,16 +455,27 @@ export function StationDetailDrawer({
             </span>
           </div>
 
-          <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
-            <span className="text-slate-500 dark:text-slate-400">
-              พิกัด (Lat, Long)
-            </span>
-            <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
-              {station.latitude !== null && station.longitude !== null
-                ? `${station.latitude.toFixed(5)}, ${station.longitude.toFixed(5)}`
-                : "ไม่มีพิกัด"}
-            </span>
-          </div>
+          {!station.locationMasked ? (
+            <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">
+                พิกัด (Lat, Long)
+              </span>
+              <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
+                {station.latitude !== null && station.longitude !== null
+                  ? `${station.latitude.toFixed(5)}, ${station.longitude.toFixed(5)}`
+                  : "ไม่มีพิกัด"}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">
+                พื้นที่แสดงผล (PDPA)
+              </span>
+              <span className="text-right text-xs text-slate-600 dark:text-slate-300">
+                ปกปิดพิกัดจริง · วงกลมโดยประมาณ ~{station.privacyRadiusKm ?? 4.5} กม.
+              </span>
+            </div>
+          )}
 
           <div className="flex items-start justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
             <span className="text-slate-500 dark:text-slate-400 shrink-0">

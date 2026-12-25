@@ -3,6 +3,7 @@ import { getPublicSiteConfig } from "@/data/config-store";
 import { getCurrentSessionUser } from "@/data/session";
 import { getGatewayDataset } from "@/data/sheets-repository";
 import { mergeApplicationsIntoStations } from "@/domain/ar01-map-merge";
+import { applyPdpaLocationPrivacy } from "@/domain/location-privacy";
 import { GatewayExplorer } from "@/components/GatewayExplorer";
 
 export const dynamic = "force-dynamic";
@@ -15,9 +16,17 @@ export default async function HomePage() {
     Promise.resolve(listStationApplications()),
   ]);
 
+  const mergedStations = mergeApplicationsIntoStations(
+    dataset.stations,
+    applications,
+  );
+  const publicStations = siteConfig.map.pdpaLocationPrivacy
+    ? applyPdpaLocationPrivacy(mergedStations, siteConfig.map.pdpaBlurRadiusKm)
+    : mergedStations;
+
   const mergedDataset = {
     ...dataset,
-    stations: mergeApplicationsIntoStations(dataset.stations, applications),
+    stations: publicStations,
   };
 
   return (

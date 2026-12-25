@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl, { type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
-import { Layers, Maximize2 } from "lucide-react";
+import { Layers, Maximize2, Radar } from "lucide-react";
 import { getNetworkColor } from "@/domain/colors";
 import type { GatewayStation } from "@/domain/types";
 
@@ -16,6 +16,9 @@ interface GatewayMapCanvasProps {
   isDarkTheme: boolean;
   showCoverage: boolean;
   coverageOpacity: number;
+  pdpaLocationPrivacy?: boolean;
+  showPropagationZones?: boolean;
+  onTogglePropagationZones?: (show: boolean) => void;
   defaultBasemap?: BasemapId;
   defaultCenter?: [number, number];
   defaultZoom?: number;
@@ -92,6 +95,98 @@ function getBasemapStyle(
   }
 }
 
+function createClientCircleRing(
+  centerLat: number,
+  centerLng: number,
+  radiusKm: number,
+  steps = 36,
+): [number, number][] {
+  const R = 6371;
+  const radLat = (centerLat * Math.PI) / 180;
+  const radLng = (centerLng * Math.PI) / 180;
+  const d = radiusKm / R;
+  const ring: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const brng = ((i / steps) * 360 * Math.PI) / 180;
+    const lat2 = Math.asin(
+      Math.sin(radLat) * Math.cos(d) +
+        Math.cos(radLat) * Math.sin(d) * Math.cos(brng),
+    );
+    const lng2 =
+      radLng +
+      Math.atan2(
+        Math.sin(brng) * Math.sin(d) * Math.cos(radLat),
+        Math.cos(d) - Math.sin(radLat) * Math.sin(lat2),
+      );
+    ring.push([(lng2 * 180) / Math.PI, (lat2 * 180) / Math.PI]);
+  }
+  return ring;
+}
+
+function stationsToZonesGeoJson(
+  stations: GatewayStation[],
+  selectedId: string | null,
+  showPropagationZones: boolean,
+  networkColors?: Record<string, string>,
+): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
+  const features: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
+
+  for (const s of stations) {
+    if (s.latitude === null || s.longitude === null) continue;
+    const isSelected = s.id === selectedId ? 1 : 0;
+
+    if (
+      showPropagationZones &&
+      s.propagationTiers &&
+      s.propagationTiers.length > 0
+    ) {
+      for (const tier of s.propagationTiers) {
+        if (!tier.polygon || tier.polygon.length < 4) continue;
+        features.push({
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [tier.polygon],
+          },
+          properties: {
+            id: s.id,
+            callsign: s.callsign,
+            color: tier.color,
+            fillOpacity: isSelected
+              ? Math.min(0.42, tier.fillOpacity + 0.14)
+              : Math.min(0.28, tier.fillOpacity + 0.04),
+            selected: isSelected,
+            isPropagation: 1,
+          },
+        });
+      }
+      continue;
+    }
+
+    const baseColor = s.application?.isPendingLicense
+      ? "#f97316"
+      : getNetworkColor(s.linkedNetwork, networkColors).hex;
+    const radiusKm = s.privacyRadiusKm ?? 4.5;
+    features.push({
+      type: "Feature",
+      geometry: {
+        type: "Polygon",
+        coordinates: [createClientCircleRing(s.latitude, s.longitude, radiusKm)],
+      },
+      properties: {
+        id: s.id,
+        callsign: s.callsign,
+        color: baseColor,
+        fillOpacity: isSelected ? 0.34 : 0.18,
+        selected: isSelected,
+        isPropagation: 0,
+      },
+    });
+  }
+
+  return { type: "FeatureCollection", features };
+}
+
 function stationsToGeoJson(
   stations: GatewayStation[],
   selectedId: string | null,
@@ -130,6 +225,9 @@ export function GatewayMapCanvas({
   isDarkTheme,
   showCoverage,
   coverageOpacity,
+  pdpaLocationPrivacy = true,
+  showPropagationZones = false,
+  onTogglePropagationZones,
   defaultBasemap = "auto",
   defaultCenter = THAILAND_CENTER,
   defaultZoom = THAILAND_ZOOM,
@@ -158,6 +256,26 @@ export function GatewayMapCanvas({
   );
   const geojsonRef = useRef(geojson);
   geojsonRef.current = geojson;
+
+  const zonesGeoJson = useMemo(
+    () =>
+      pdpaLocationPrivacy || showPropagationZones
+        ? stationsToZonesGeoJson(
+            stations,
+            selectedStation?.id ?? null,
+            showPropagationZones,
+            networkColors,
+          )
+        : ({ type: "FeatureCollection", features: [] } as GeoJSON.FeatureCollection<GeoJSON.Polygon>),
+    [stations, selectedStation?.id, pdpaLocationPrivacy, showPropagationZones, networkColors],
+  );
+  const zonesGeoJsonRef = useRef(zonesGeoJson);
+  zonesGeoJsonRef.current = zonesGeoJson;
+
+  const hasAnyPropagationStation = useMemo(
+    () => stations.some((s) => s.propagationTiers && s.propagationTiers.length > 0),
+    [stations],
+  );
 
   // Unique linked networks in current view for legend + count of pending AR-01 applications
   const { legendNetworks, pendingAppCount } = useMemo(() => {
@@ -216,11 +334,38 @@ export function GatewayMapCanvas({
   const addStationLayers = (map: maplibregl.Map) => {
     if (map.getSource("gateways")) return;
 
+    // Blurred PDPA coverage zones & optional RF propagation contour polygons
+    map.addSource("station-zones", {
+      type: "geojson",
+      data: zonesGeoJsonRef.current,
+    });
+
+    map.addLayer({
+      id: "station-zones-fill",
+      type: "fill",
+      source: "station-zones",
+      paint: {
+        "fill-color": ["get", "color"],
+        "fill-opacity": ["get", "fillOpacity"],
+      },
+    });
+
+    map.addLayer({
+      id: "station-zones-outline",
+      type: "line",
+      source: "station-zones",
+      paint: {
+        "line-color": ["get", "color"],
+        "line-width": ["case", ["==", ["get", "selected"], 1], 2.5, 1.3],
+        "line-opacity": ["case", ["==", ["get", "selected"], 1], 0.95, 0.65],
+      },
+    });
+
     map.addSource("gateways", {
       type: "geojson",
       data: geojsonRef.current,
       cluster: true,
-      clusterMaxZoom: 11,
+      clusterMaxZoom: pdpaLocationPrivacy ? 9 : 11,
       clusterRadius: 46,
     });
 
@@ -262,34 +407,54 @@ export function GatewayMapCanvas({
       },
     });
 
-    // Selected station highlight halo
-    map.addLayer({
-      id: "selected-halo",
-      type: "circle",
-      source: "gateways",
-      filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "selected"], 1]],
-      paint: {
-        "circle-radius": 15,
-        "circle-color": ["get", "color"],
-        "circle-opacity": 0.28,
-        "circle-stroke-width": 2,
-        "circle-stroke-color": ["get", "color"],
-      },
-    });
+    // Individual station markers (hidden in PDPA mode so blurred zones replace pinpoint dots)
+    if (!pdpaLocationPrivacy) {
+      map.addLayer({
+        id: "selected-halo",
+        type: "circle",
+        source: "gateways",
+        filter: ["all", ["!", ["has", "point_count"]], ["==", ["get", "selected"], 1]],
+        paint: {
+          "circle-radius": 15,
+          "circle-color": ["get", "color"],
+          "circle-opacity": 0.28,
+          "circle-stroke-width": 2,
+          "circle-stroke-color": ["get", "color"],
+        },
+      });
 
-    // Individual station markers
-    map.addLayer({
-      id: "unclustered-point",
-      type: "circle",
-      source: "gateways",
-      filter: ["!", ["has", "point_count"]],
-      paint: {
-        "circle-color": ["get", "color"],
-        "circle-radius": ["case", ["==", ["get", "selected"], 1], 9, 7],
-        "circle-stroke-width": 2,
-        "circle-stroke-color": "#ffffff",
-      },
-    });
+      map.addLayer({
+        id: "unclustered-point",
+        type: "circle",
+        source: "gateways",
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-color": ["get", "color"],
+          "circle-radius": ["case", ["==", ["get", "selected"], 1], 9, 7],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+        },
+      });
+    } else {
+      // In PDPA mode, show a clean Callsign pill label at high zoom (no pinpoint dot)
+      map.addLayer({
+        id: "unclustered-label",
+        type: "symbol",
+        source: "gateways",
+        minzoom: 9,
+        filter: ["!", ["has", "point_count"]],
+        layout: {
+          "text-field": ["get", "callsign"],
+          "text-size": 11,
+          "text-allow-overlap": false,
+        },
+        paint: {
+          "text-color": isDarkTheme ? "#f8fafc" : "#0f172a",
+          "text-halo-color": isDarkTheme ? "#0f172a" : "#ffffff",
+          "text-halo-width": 1.8,
+        },
+      });
+    }
 
     // Click cluster to zoom in
     map.on("click", "clusters", async (e) => {
@@ -311,8 +476,8 @@ export function GatewayMapCanvas({
       }
     });
 
-    // Click individual station
-    map.on("click", "unclustered-point", (e) => {
+    // Click blurred zone / propagation polygon to select station
+    map.on("click", "station-zones-fill", (e) => {
       const feature = e.features?.[0];
       const id = feature?.properties?.id as string | undefined;
       if (!id) return;
@@ -322,8 +487,24 @@ export function GatewayMapCanvas({
       }
     });
 
+    // Click individual station (when non-PDPA mode)
+    if (!pdpaLocationPrivacy) {
+      map.on("click", "unclustered-point", (e) => {
+        const feature = e.features?.[0];
+        const id = feature?.properties?.id as string | undefined;
+        if (!id) return;
+        const found = stationsRef.current.find((s) => s.id === id);
+        if (found) {
+          onSelectRef.current(found);
+        }
+      });
+    }
+
     // Pointer cursor on hover
-    for (const layerId of ["clusters", "unclustered-point"]) {
+    const interactiveLayers = pdpaLocationPrivacy
+      ? ["clusters", "station-zones-fill"]
+      : ["clusters", "unclustered-point", "station-zones-fill"];
+    for (const layerId of interactiveLayers) {
       map.on("mouseenter", layerId, () => {
         map.getCanvas().style.cursor = "pointer";
       });
@@ -376,7 +557,7 @@ export function GatewayMapCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [basemap, isDarkTheme]);
 
-  // Update GeoJSON data when filters or selected station change
+  // Update GeoJSON data when filters, propagation mode, or selected station change
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -384,7 +565,11 @@ export function GatewayMapCanvas({
     if (source) {
       source.setData(geojson);
     }
-  }, [geojson]);
+    const zoneSource = map.getSource("station-zones") as GeoJSONSource | undefined;
+    if (zoneSource) {
+      zoneSource.setData(zonesGeoJson);
+    }
+  }, [geojson, zonesGeoJson]);
 
   // Sync RF coverage overlay when selected station or toggle changes
   useEffect(() => {
@@ -507,6 +692,24 @@ export function GatewayMapCanvas({
           )}
 
           <div className="flex items-center gap-1.5">
+            {hasAnyPropagationStation && onTogglePropagationZones && (
+              <button
+                type="button"
+                onClick={() => onTogglePropagationZones(!showPropagationZones)}
+                className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl shadow-md backdrop-blur-md border transition ${
+                  showPropagationZones
+                    ? "bg-blue-600 border-blue-600 text-white"
+                    : "bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                }`}
+                title="แสดงขอบเขตการแพร่กระจายคลื่น (Propagation Estimate) แทนวงกลมรัศมี"
+              >
+                <Radar className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">
+                  {showPropagationZones ? "ขอบเขตคลื่น RF ✓" : "ขอบเขตคลื่น RF"}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleResetView}

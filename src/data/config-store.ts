@@ -39,6 +39,8 @@ export interface PublicSiteConfig {
     defaultCenterLng: number;
     defaultZoom: number;
     networkColors: Record<string, string>;
+    pdpaLocationPrivacy: boolean;
+    pdpaBlurRadiusKm: number;
   };
   publicColumns: PublicColumnsConfig;
 }
@@ -193,6 +195,8 @@ function getDefaultConfig(): StoredSystemConfig {
       defaultCenterLng: 100.9925,
       defaultZoom: 5.4,
       networkColors: {},
+      pdpaLocationPrivacy: true,
+      pdpaBlurRadiusKm: 4.5,
     },
     publicColumns: { ...DEFAULT_PUBLIC_COLUMNS },
     sheets: {
@@ -593,6 +597,15 @@ export function saveAdminConfig(input: AdminConfigUpdateInput): AdminSafeConfigV
         input.map?.networkColors !== undefined
           ? input.map.networkColors
           : current.map.networkColors,
+      pdpaLocationPrivacy:
+        input.map?.pdpaLocationPrivacy !== undefined
+          ? Boolean(input.map.pdpaLocationPrivacy)
+          : current.map.pdpaLocationPrivacy,
+      pdpaBlurRadiusKm:
+        input.map?.pdpaBlurRadiusKm !== undefined &&
+        Number.isFinite(Number(input.map.pdpaBlurRadiusKm))
+          ? Math.max(2, Math.min(25, Number(input.map.pdpaBlurRadiusKm)))
+          : current.map.pdpaBlurRadiusKm,
     },
     publicColumns: {
       ...current.publicColumns,

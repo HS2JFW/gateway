@@ -1059,6 +1059,57 @@ export function AdminDashboard({
                   <option value="satellite">ดาวเทียม (Esri)</option>
                 </select>
               </div>
+
+              <div className="sm:col-span-3 rounded-xl border border-blue-200 dark:border-blue-900/70 bg-blue-50/40 dark:bg-blue-950/20 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={config.map.pdpaLocationPrivacy}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        map: {
+                          ...config.map,
+                          pdpaLocationPrivacy: e.target.checked,
+                        },
+                      })
+                    }
+                    className="mt-0.5 rounded border-blue-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-slate-900 dark:text-white">
+                      โหมดปกปิดพิกัดจริงตาม PDPA (Blurred Zone)
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      เลื่อนพิกัดแบบสุ่มคงที่ฝั่ง Server, แสดงเป็นวงกลมพื้นที่โดยประมาณ (หรือขอบเขตคลื่น RF) แทนหมุดจุดเดียว และซ่อน Lat/Long จริงบนหน้าสาธารณะ
+                    </div>
+                  </div>
+                </label>
+
+                <div className="shrink-0 w-full sm:w-36">
+                  <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                    รัศมีวงกลม (กม.)
+                  </label>
+                  <input
+                    type="number"
+                    min={2}
+                    max={25}
+                    step={0.5}
+                    disabled={!config.map.pdpaLocationPrivacy}
+                    value={config.map.pdpaBlurRadiusKm}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        map: {
+                          ...config.map,
+                          pdpaBlurRadiusKm: Number(e.target.value) || 4.5,
+                        },
+                      })
+                    }
+                    className={`${inputClass} disabled:opacity-50`}
+                  />
+                </div>
+              </div>
               <div>
                 <label className="block text-xs font-medium mb-1.5">
                   Center Latitude
