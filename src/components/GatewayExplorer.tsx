@@ -11,6 +11,7 @@ import {
   LogOut,
   Map as MapIcon,
   Menu,
+  MessageSquarePlus,
   Moon,
   Radio,
   RotateCcw,
@@ -33,6 +34,8 @@ import type {
 import { LogoutButton } from "./auth/LogoutButton";
 import { GatewayMapCanvas } from "./GatewayMapCanvas";
 import { StationDetailDrawer } from "./StationDetailDrawer";
+import { FeedbackModal } from "./feedback/FeedbackModal";
+import { NotificationBell } from "./notifications/NotificationBell";
 import { StationTableView } from "./StationTableView";
 import { SummaryView } from "./SummaryView";
 import { ThemeSelector } from "./theme/ThemeSelector";
@@ -64,6 +67,7 @@ export function GatewayExplorer({
   const [showPropagationZones, setShowPropagationZones] = useState(false);
   const [showFilterPopover, setShowFilterPopover] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const [filters, setFilters] = useState<GatewayFilters>({
     search: "",
@@ -324,6 +328,8 @@ export function GatewayExplorer({
             >
               <Menu className="w-5 h-5" />
             </button>
+
+            <NotificationBell enabled={Boolean(currentUser)} />
 
             {/* Glassmorphic Search Input (full-width on mobile, 16px text prevents iOS zoom) */}
             <div className="relative flex-1 min-w-0 sm:max-w-md">
@@ -801,6 +807,18 @@ export function GatewayExplorer({
                 </Link>
               )}
 
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setFeedbackOpen(true);
+                }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-left"
+              >
+                <MessageSquarePlus className="w-4 h-4 shrink-0 text-blue-600" />
+                <span>ส่ง Feedback / แจ้งปัญหา</span>
+              </button>
+
               <div className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 ธีมและการแสดงผล
               </div>
@@ -844,6 +862,12 @@ export function GatewayExplorer({
           </aside>
         </div>
       )}
+
+      <FeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        currentUser={currentUser}
+      />
     </div>
   );
 }

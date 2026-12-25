@@ -15,6 +15,7 @@ import {
   LogOut,
   Map as MapIcon,
   Menu,
+  MessageSquare,
   Radar,
   RefreshCw,
   Save,
@@ -32,6 +33,7 @@ import type { CoverageListItem } from "@/data/coverage-loader";
 import type { SessionUser } from "@/data/session";
 import { USER_ROLE_LABELS, type UserRecord } from "@/domain/user-types";
 import type { StationApplicationRecord } from "@/domain/ar01-types";
+import type { FeedbackRecord } from "@/domain/feedback-types";
 import { getNetworkColor } from "@/domain/colors";
 import { stationsToCsv } from "@/domain/csv";
 import type { GatewayDataset } from "@/domain/types";
@@ -39,14 +41,17 @@ import {
   COLOR_THEMES,
   type ColorThemeId,
 } from "@/domain/themes";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { ThemeSelector } from "@/components/theme/ThemeSelector";
 import { AdminApplicationsTab } from "./AdminApplicationsTab";
 import { AdminAuthEmailTab } from "./AdminAuthEmailTab";
+import { AdminFeedbackTab } from "./AdminFeedbackTab";
 import { AdminUsersTab } from "./AdminUsersTab";
 
 type AdminTab =
   | "sheets"
   | "applications"
+  | "feedback"
   | "users"
   | "auth_email"
   | "quality"
@@ -60,6 +65,7 @@ interface AdminDashboardProps {
   initialCoverages: CoverageListItem[];
   initialApplications: StationApplicationRecord[];
   initialUsers: UserRecord[];
+  initialFeedback: FeedbackRecord[];
   provinces: string[];
   initialDataset: GatewayDataset | null;
   initialDatasetError: string | null;
@@ -87,6 +93,7 @@ export function AdminDashboard({
   initialCoverages,
   initialApplications,
   initialUsers,
+  initialFeedback,
   provinces,
   initialDataset,
   initialDatasetError,
@@ -355,6 +362,7 @@ export function AdminDashboard({
               </div>
             </div>
           </div>
+          <NotificationBell enabled />
         </div>
 
         {/* Unified Slide-over Drawer Navigation (Desktop & Mobile for ALL roles) */}
@@ -427,6 +435,11 @@ export function AdminDashboard({
                         "applications",
                         `คำขอ AR-01 (${initialApplications.length})`,
                         FileText,
+                      ],
+                      [
+                        "feedback",
+                        `Feedback ผู้ใช้ (${initialFeedback.length})`,
+                        MessageSquare,
                       ],
                     ],
                   },
@@ -521,6 +534,14 @@ export function AdminDashboard({
               สถานะการโหลดข้อมูลล่าสุด: {datasetError}
             </div>
           )}
+
+        {/* TAB: User Feedback (Super Admin only) */}
+        {isSuperAdmin && activeTab === "feedback" && (
+          <AdminFeedbackTab
+            initialItems={initialFeedback}
+            onNotify={showToast}
+          />
+        )}
 
         {/* TAB 1: Google Sheet Connection */}
         {activeTab === "sheets" && (

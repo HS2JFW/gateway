@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { listApplicationsForUser } from "@/data/applications-repo";
 import { getAdminSafeConfigView } from "@/data/config-store";
 import { listCoverageOverlays } from "@/data/coverage-loader";
+import { listFeedbackItems } from "@/data/feedback-repo";
 import { getCurrentSessionUser } from "@/data/session";
 import { getGatewayDataset } from "@/data/sheets-repository";
 import { getAllThaiProvinces } from "@/data/thai-address";
@@ -26,6 +27,7 @@ export default async function AdminPage() {
   const coverages = isSuperAdmin ? listCoverageOverlays() : [];
   const applications = listApplicationsForUser(user);
   const users = isSuperAdmin ? listUsers() : [];
+  const feedbackItems = isSuperAdmin ? listFeedbackItems() : [];
   const provinces = getAllThaiProvinces();
 
   let dataset: GatewayDataset | null = null;
@@ -48,6 +50,7 @@ export default async function AdminPage() {
       initialCoverages={coverages}
       initialApplications={applications}
       initialUsers={users}
+      initialFeedback={feedbackItems}
       provinces={provinces}
       initialDataset={dataset}
       initialDatasetError={datasetError}

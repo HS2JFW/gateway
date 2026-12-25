@@ -12,6 +12,10 @@ import {
   notifyApplicationRejected,
   notifyLicenseIssued,
 } from "@/data/mailer";
+import {
+  notifyApplicantInApp,
+  notifyControlAssociationsForProvince,
+} from "@/data/notifications-repo";
 import { getCurrentSessionUser } from "@/data/session";
 import { isValidCtcssTone } from "@/domain/ar01-frequencies";
 import {
@@ -111,6 +115,13 @@ export async function POST(
         "nbtc_revision_requested",
         `กสทช. ส่งกลับให้ผู้ขอแก้ไข: ${reason}`,
       );
+      notifyApplicantInApp(
+        updated,
+        `กสทช. ส่งกลับให้แก้ไขคำขอ AR-01`,
+        `${updated.referenceCode}: ${reason}`,
+        `/apply?edit=${encodeURIComponent(updated.referenceCode)}`,
+        "revision",
+      );
       const mailResult = await notifyApplicantRevisionRequested(updated, reason);
       recordApplicationEvent(
         updated.referenceCode,
@@ -135,6 +146,13 @@ export async function POST(
         user.role,
         "nbtc_rejected",
         reason || "กสทช. ไม่อนุมัติ",
+      );
+      notifyApplicantInApp(
+        updated,
+        `กสทช. ไม่อนุมัติคำขอ AR-01`,
+        `${updated.referenceCode}: ${reason || "ไม่ผ่านการพิจารณาจาก กสทช."}`,
+        "/my-applications",
+        "revision",
       );
       const mailResult = await notifyApplicationRejected(updated, "nbtc", reason);
       return NextResponse.json({ ok: true, record: updated, email: mailResult });
@@ -233,6 +251,21 @@ export async function POST(
     user.role,
     "license_issued",
     `ออกใบอนุญาตเลขที่ ${licenseInfo.licenseNumber || "-"} (${licenseInfo.stationCallsign})`,
+  );
+
+  notifyApplicantInApp(
+    updated,
+    `กสทช. ออกใบอนุญาตแล้ว (${licenseInfo.stationCallsign})`,
+    `เลขที่ใบอนุญาต ${licenseInfo.licenseNumber || "-"} · ${updated.referenceCode}`,
+    "/my-applications",
+    "license",
+  );
+  notifyControlAssociationsForProvince(
+    updated.payload.stationProvince,
+    `กสทช. ออกใบอนุญาตสถานี ${licenseInfo.stationCallsign}`,
+    `จ.${updated.payload.stationProvince} · เลขที่ใบอนุญาต ${licenseInfo.licenseNumber || "-"}`,
+    "/admin",
+    "license",
   );
 
   // Automatically email license copy to Applicant + Provincial Control Association

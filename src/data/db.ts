@@ -88,6 +88,36 @@ export function getAppDb(): DatabaseSync {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_app_events_ref ON application_events(reference_code, id DESC);
+
+    CREATE TABLE IF NOT EXISTS feedback_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category TEXT NOT NULL DEFAULT 'bug',
+      subject TEXT NOT NULL,
+      message TEXT NOT NULL,
+      reporter_name TEXT NOT NULL DEFAULT '',
+      reporter_callsign TEXT NOT NULL DEFAULT '',
+      reporter_email TEXT NOT NULL DEFAULT '',
+      page_path TEXT NOT NULL DEFAULT '/',
+      status TEXT NOT NULL DEFAULT 'new',
+      admin_note TEXT NOT NULL DEFAULT '',
+      user_id INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback_items(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback_items(status);
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recipient_key TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      link_url TEXT NOT NULL DEFAULT '/',
+      kind TEXT NOT NULL DEFAULT 'info',
+      is_read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_key, is_read, id DESC);
   `);
 
   // Safe additive migrations for existing station_applications tables

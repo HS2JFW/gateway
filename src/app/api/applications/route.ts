@@ -6,6 +6,10 @@ import {
   recordApplySubmission,
 } from "@/data/applications-repo";
 import { notifyAssociationNewApplication } from "@/data/mailer";
+import {
+  notifyAdmins,
+  notifyControlAssociationsForProvince,
+} from "@/data/notifications-repo";
 import { getCurrentSessionUser } from "@/data/session";
 import { validateAr01Payload } from "@/domain/ar01-types";
 
@@ -61,6 +65,21 @@ export async function POST(request: NextRequest) {
       applicantUserId,
     );
     recordApplySubmission(ip);
+
+    // In-app notifications for Admins and Provincial Control Associations
+    notifyAdmins(
+      `คำขอ AR-01 ใหม่ (${record.payload.applicantCallsign})`,
+      `จ.${record.payload.stationProvince} · ${record.referenceCode}`,
+      "/admin",
+      "application",
+    );
+    notifyControlAssociationsForProvince(
+      record.payload.stationProvince,
+      `คำขอ AR-01 ใหม่ จ.${record.payload.stationProvince}`,
+      `ผู้ขอ ${record.payload.applicantCallsign} · ${record.referenceCode} รอการตรวจสอบส่วนที่ 9–10`,
+      "/admin",
+      "application",
+    );
 
     // Notify provincial Control Association via email (non-blocking error handling)
     const mailResult = await notifyAssociationNewApplication(record);

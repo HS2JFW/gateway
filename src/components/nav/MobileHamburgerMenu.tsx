@@ -7,11 +7,14 @@ import {
   LogOut,
   Map as MapIcon,
   Menu,
+  MessageSquarePlus,
   Radio,
   Shield,
   User,
   X,
 } from "lucide-react";
+import { FeedbackModal } from "@/components/feedback/FeedbackModal";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { ThemeSelector } from "@/components/theme/ThemeSelector";
 
 interface MobileHamburgerMenuProps {
@@ -24,6 +27,7 @@ export function MobileHamburgerMenu({
   activePath,
 }: MobileHamburgerMenuProps) {
   const [open, setOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -32,14 +36,17 @@ export function MobileHamburgerMenu({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition shrink-0"
-        aria-label="เปิดเมนู"
-      >
-        <Menu className="w-5 h-5" />
-      </button>
+      <div className="inline-flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition shrink-0"
+          aria-label="เปิดเมนู"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+        <NotificationBell enabled={Boolean(currentUser)} />
+      </div>
 
       {open && (
         <div className="fixed inset-0 z-50 flex">
@@ -120,6 +127,18 @@ export function MobileHamburgerMenu({
                 </Link>
               )}
 
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setFeedbackOpen(true);
+                }}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-left"
+              >
+                <MessageSquarePlus className="w-4 h-4 shrink-0 text-blue-600" />
+                <span>ส่ง Feedback / แจ้งปัญหา</span>
+              </button>
+
               <div className="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800">
                 <ThemeSelector />
               </div>
@@ -154,6 +173,12 @@ export function MobileHamburgerMenu({
           </aside>
         </div>
       )}
+
+      <FeedbackModal
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        currentUser={currentUser}
+      />
     </>
   );
 }

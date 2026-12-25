@@ -6,6 +6,7 @@ import {
   reviseStationApplicationByApplicant,
 } from "@/data/applications-repo";
 import { notifyNbtcApplicantRevised } from "@/data/mailer";
+import { notifyAdmins, notifyNbtcOfficers } from "@/data/notifications-repo";
 import { getCurrentSessionUser } from "@/data/session";
 import {
   canApplicantEditApplication,
@@ -82,6 +83,19 @@ export async function PUT(
     user.role,
     "applicant_revised_for_nbtc",
     "ผู้ขอแก้ไขข้อมูลตามคำแนะนำของ กสทช. และส่งตรงกลับไปยัง กสทช. (ไม่ต้องให้สมาคมฯ อนุมัติซ้ำ)",
+  );
+
+  notifyNbtcOfficers(
+    `ผู้ขอส่ง AR-01 ฉบับแก้ไขแล้ว (${updated.payload.applicantCallsign})`,
+    `จ.${updated.payload.stationProvince} · ${updated.referenceCode} ส่งตรงกลับ กสทช. แล้ว`,
+    "/admin",
+    "revision",
+  );
+  notifyAdmins(
+    `ผู้ขอส่ง AR-01 ฉบับแก้ไขแล้ว (${updated.payload.applicantCallsign})`,
+    `จ.${updated.payload.stationProvince} · ${updated.referenceCode}`,
+    "/admin",
+    "revision",
   );
 
   const mailResult = await notifyNbtcApplicantRevised(updated);

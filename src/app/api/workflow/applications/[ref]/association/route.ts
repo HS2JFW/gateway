@@ -8,6 +8,10 @@ import {
   notifyApplicationRejected,
   notifyNbtcAssociationApproved,
 } from "@/data/mailer";
+import {
+  notifyApplicantInApp,
+  notifyNbtcOfficers,
+} from "@/data/notifications-repo";
 import { getCurrentSessionUser } from "@/data/session";
 import {
   isAssociationSectionLocked,
@@ -90,6 +94,20 @@ export async function POST(
       `สมาคมฯ อนุมัติคำขอ (${updated.association.associationName || user.associationName || "สมาคมฯ"})`,
     );
 
+    notifyNbtcOfficers(
+      `สมาคมฯ อนุมัติคำขอ AR-01 (${updated.payload.applicantCallsign})`,
+      `จ.${updated.payload.stationProvince} · ${updated.referenceCode} รอ กสทช. พิจารณาออกใบอนุญาต`,
+      "/admin",
+      "application",
+    );
+    notifyApplicantInApp(
+      updated,
+      `สมาคมฯ อนุมัติคำขอ AR-01 แล้ว`,
+      `${updated.referenceCode} ถูกส่งต่อให้เจ้าหน้าที่ กสทช. พิจารณาแล้ว`,
+      "/my-applications",
+      "application",
+    );
+
     const mailResult = await notifyNbtcAssociationApproved(updated);
     recordApplicationEvent(
       updated.referenceCode,
@@ -121,6 +139,14 @@ export async function POST(
       user.role,
       "association_rejected",
       reason || "สมาคมฯ ไม่อนุมัติ",
+    );
+
+    notifyApplicantInApp(
+      updated,
+      `สมาคมฯ ไม่อนุมัติคำขอ AR-01`,
+      `${updated.referenceCode}: ${reason || "กรุณาตรวจสอบรายละเอียด"}`,
+      "/my-applications",
+      "revision",
     );
 
     const mailResult = await notifyApplicationRejected(

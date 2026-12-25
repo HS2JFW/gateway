@@ -8,6 +8,10 @@ import {
   formatThaiBuddhistDate,
   type StationApplicationRecord,
 } from "@/domain/ar01-types";
+import {
+  FEEDBACK_CATEGORY_LABELS,
+  type FeedbackRecord,
+} from "@/domain/feedback-types";
 import { getDecryptedOAuthConfig, getDecryptedSmtpConfig } from "./config-store";
 import { getLicensesDataDir } from "./data-dir";
 import {
@@ -373,6 +377,55 @@ export async function notifyNbtcApplicantRevised(
       sent: false,
       recipients,
       error: err instanceof Error ? err.message : "ส่งอีเมลแจ้ง กสทช. ไม่สำเร็จ",
+    };
+  }
+}
+
+export async function notifyAdminNewFeedback(
+  item: FeedbackRecord,
+): Promise<MailResult> {
+  const setup = createTransporter();
+  if (!setup) {
+    return { sent: false, recipients: [], error: "SMTP ยังไม่ได้ตั้งค่า" };
+  }
+
+  const recipients = uniqueEmails([setup.smtp.adminNotifyEmail]);
+  if (recipients.length === 0) {
+    return {
+      sent: false,
+      recipients: [],
+      error: "ยังไม่ได้ตั้งค่า Admin Notify Email ในหน้า Admin",
+    };
+  }
+
+  const baseUrl = getDecryptedOAuthConfig().publicBaseUrl;
+  const catLabel = FEEDBACK_CATEGORY_LABELS[item.category] ?? item.category;
+  try {
+    await setup.transporter.sendMail({
+      from: `"${setup.smtp.fromName}" <${setup.smtp.fromEmail}>`,
+      to: recipients.join(", "),
+      subject: `[GatewayMap Feedback: ${catLabel}] ${item.subject}`,
+      text: [
+        `มีข้อเสนอแนะ / แจ้งปัญหาใหม่จากผู้ใช้งาน GatewayMap`,
+        ``,
+        `ประเภท: ${catLabel}`,
+        `หัวข้อ: ${item.subject}`,
+        `รายละเอียด:`,
+        item.message,
+        ``,
+        `ผู้แจ้ง: ${item.reporterName || "-"} ${item.reporterCallsign ? `(${item.reporterCallsign})` : ""}`,
+        `อีเมลติดต่อกลับ: ${item.reporterEmail || "-"}`,
+        `หน้าที่แจ้ง: ${item.pagePath}`,
+        ``,
+        `จัดการ Feedback ได้ที่: ${baseUrl}/admin`,
+      ].join("\n"),
+    });
+    return { sent: true, recipients };
+  } catch (err) {
+    return {
+      sent: false,
+      recipients,
+      error: err instanceof Error ? err.message : "ส่งอีเมลแจ้ง Feedback ไม่สำเร็จ",
     };
   }
 }
