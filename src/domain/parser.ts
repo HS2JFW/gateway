@@ -252,9 +252,7 @@ export function parseSheetValues(
     const rowNumber = i + 1;
     const rawCallsign = callsign === "-" ? "" : callsign;
     const keeper = getCell("keeper").toUpperCase() || "-";
-    const effectiveCallsign =
-      rawCallsign || (keeper !== "-" ? keeper : "");
-    const baseId = effectiveCallsign || `ROW-${rowNumber}`;
+    const baseId = rawCallsign || `ROW-${rowNumber}`;
     const dupCount = seenIds.get(baseId) ?? 0;
     seenIds.set(baseId, dupCount + 1);
     const id = dupCount === 0 ? baseId : `${baseId}-${dupCount + 1}`;
@@ -325,7 +323,7 @@ export function parseSheetValues(
     stations.push({
       id,
       rowNumber,
-      callsign: effectiveCallsign || `ไม่ระบุ (${rowNumber})`,
+      callsign: rawCallsign || "E25??",
       keeper,
       province,
       region,

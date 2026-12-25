@@ -143,18 +143,18 @@ export function mergeApplicationsIntoStations(
   const indexByCallsign = new Map<string, number>();
   for (let i = 0; i < result.length; i++) {
     const key = result[i].callsign.trim().toUpperCase();
-    if (key) indexByCallsign.set(key, i);
+    if (key && key !== "E25??") indexByCallsign.set(key, i);
   }
 
   for (const app of applications) {
     if (!PUBLIC_MAP_STATUSES.includes(app.status)) continue;
 
-    const displayCallsign = (
-      app.license?.stationCallsign || app.payload.applicantCallsign
-    )
-      .trim()
-      .toUpperCase();
-    if (!displayCallsign) continue;
+    const licensedCallsign =
+      app.status === "license_issued"
+        ? (app.license?.stationCallsign || "").trim().toUpperCase()
+        : "";
+    const displayCallsign =
+      licensedCallsign && licensedCallsign !== "-" ? licensedCallsign : "E25??";
 
     const summary = buildApplicationSummary(app);
 
@@ -174,8 +174,11 @@ export function mergeApplicationsIntoStations(
       }
     }
 
-    // If this callsign already exists in Google Sheet, enrich it without duplicating the pin
-    const existingIdx = indexByCallsign.get(displayCallsign);
+    // If this licensed callsign already exists in Google Sheet, enrich it without duplicating the pin
+    const existingIdx =
+      displayCallsign !== "E25??"
+        ? indexByCallsign.get(displayCallsign)
+        : undefined;
     if (existingIdx !== undefined) {
       const existing = result[existingIdx];
       result[existingIdx] = {
@@ -243,7 +246,9 @@ export function mergeApplicationsIntoStations(
       qualityIssues: [],
     };
 
-    indexByCallsign.set(displayCallsign, result.length);
+    if (displayCallsign !== "E25??") {
+      indexByCallsign.set(displayCallsign, result.length);
+    }
     result.push(station);
   }
 

@@ -114,6 +114,11 @@ export function StationTableView({
                         {s.status}
                       </span>
                     </div>
+                    {s.callsign === "E25??" && s.keeper && s.keeper !== "-" && (
+                      <div className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5">
+                        {s.keeper}
+                      </div>
+                    )}
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {s.province} · {s.locator}
                       {dist !== undefined && (
@@ -269,7 +274,16 @@ export function StationTableView({
                     >
                       <td className="px-4 py-3 font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                         <div className="flex items-center gap-2">
-                          <span>{s.callsign}</span>
+                          <div>
+                            <div>{s.callsign}</div>
+                            {s.callsign === "E25??" &&
+                              s.keeper &&
+                              s.keeper !== "-" && (
+                                <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                                  {s.keeper}
+                                </div>
+                              )}
+                          </div>
                           {s.latitude !== null && s.longitude !== null && (
                             <button
                               type="button"

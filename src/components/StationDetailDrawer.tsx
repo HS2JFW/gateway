@@ -104,6 +104,13 @@ export function StationDetailDrawer({
               {station.status}
             </span>
           </div>
+          {station.callsign === "E25??" &&
+            station.keeper &&
+            station.keeper !== "-" && (
+              <div className="mt-0.5 font-mono text-sm font-semibold text-slate-600 dark:text-slate-300">
+                ผู้ควบคุมสถานี: {station.keeper}
+              </div>
+            )}
           <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full border ${networkColor.badgeClass}`}

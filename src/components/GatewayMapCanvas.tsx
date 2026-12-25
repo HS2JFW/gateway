@@ -205,6 +205,10 @@ function stationsToGeoJson(
         properties: {
           id: s.id,
           callsign: s.callsign,
+          label:
+            s.callsign === "E25??" && s.keeper && s.keeper !== "-"
+              ? `E25??\n${s.keeper}`
+              : s.callsign,
           linkedNetwork: s.linkedNetwork,
           color: s.application?.isPendingLicense
             ? "#f97316"
@@ -444,7 +448,7 @@ export function GatewayMapCanvas({
         minzoom: 9,
         filter: ["!", ["has", "point_count"]],
         layout: {
-          "text-field": ["get", "callsign"],
+          "text-field": ["get", "label"],
           "text-size": 11,
           "text-allow-overlap": false,
         },

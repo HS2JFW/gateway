@@ -315,10 +315,11 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     expect(revised.payload.stationProvince).toBe("ชลบุรี");
     expect(revised.association.opinion).toBe("เห็นควรอนุญาต");
 
-    // Verify AR-01 map merge: association_approved shows on map, respects PDPA consent, and enriches on license_issued
+    // Verify AR-01 map merge: association_approved shows E25?? + keeper, respects PDPA consent, and enriches on license_issued
     const mergedPending = mergeApplicationsIntoStations([], [revised]);
     expect(mergedPending).toHaveLength(1);
-    expect(mergedPending[0].callsign).toBe("HS2JFW");
+    expect(mergedPending[0].callsign).toBe("E25??");
+    expect(mergedPending[0].keeper).toBe("HS2JFW");
     expect(mergedPending[0].latitude).toBeCloseTo(13.2855, 3);
     expect(mergedPending[0].application?.isPendingLicense).toBe(true);
 
@@ -336,8 +337,29 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     expect(mergedWithHidden[0].latitude).toBeNull();
     expect(mergedWithHidden[0].longitude).toBeNull();
 
-    // Deduplicate when already present in Google Sheet
-    const deduped = mergeApplicationsIntoStations(mergedPending, [revised]);
+    // Deduplicate when licensed callsign is already present in Google Sheet
+    const licensedApp = {
+      ...revised,
+      status: "license_issued" as const,
+      license: {
+        licenseNumber: "NBTC-001",
+        stationCallsign: "E25TEST",
+        assignedFrequency: "145.7500 MHz (V80 Analog)",
+        ctcssTone: "77.0 Hz",
+        licensedDate: "2026-12-25",
+        licenseExpireDate: "2028-12-24",
+        fileName: "",
+        originalFileName: "",
+        mimeType: "application/pdf",
+        issuedBy: "NBTC",
+        issuedAt: "2026-12-25T00:00:00Z",
+        lastEmailSentAt: "",
+        lastEmailRecipients: [],
+      },
+    };
+    const mergedLicensed = mergeApplicationsIntoStations([], [licensedApp]);
+    expect(mergedLicensed[0].callsign).toBe("E25TEST");
+    const deduped = mergeApplicationsIntoStations(mergedLicensed, [licensedApp]);
     expect(deduped).toHaveLength(1);
 
     // Verify PDPA map display keeps exact center, assigns deterministic varied radius, & preserves propagation tiers
