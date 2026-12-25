@@ -250,7 +250,11 @@ export function parseSheetValues(
     }
 
     const rowNumber = i + 1;
-    const baseId = callsign || `ROW-${rowNumber}`;
+    const rawCallsign = callsign === "-" ? "" : callsign;
+    const keeper = getCell("keeper").toUpperCase() || "-";
+    const effectiveCallsign =
+      rawCallsign || (keeper !== "-" ? keeper : "");
+    const baseId = effectiveCallsign || `ROW-${rowNumber}`;
     const dupCount = seenIds.get(baseId) ?? 0;
     seenIds.set(baseId, dupCount + 1);
     const id = dupCount === 0 ? baseId : `${baseId}-${dupCount + 1}`;
@@ -263,7 +267,6 @@ export function parseSheetValues(
     const ctcssRaw = getCell("ctcssTone");
     const ctcssCopyValue = parseCtcssCopyValue(ctcssRaw);
     const status = getCell("status") || "ไม่ระบุ";
-    const keeper = getCell("keeper").toUpperCase() || "-";
     const locator = getCell("locator").toUpperCase();
 
     const rawLat = parseNumberStrict(getCell("latitude"));
@@ -322,7 +325,7 @@ export function parseSheetValues(
     stations.push({
       id,
       rowNumber,
-      callsign: callsign || `ไม่ระบุ (${rowNumber})`,
+      callsign: effectiveCallsign || `ไม่ระบุ (${rowNumber})`,
       keeper,
       province,
       region,

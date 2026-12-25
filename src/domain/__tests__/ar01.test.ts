@@ -340,15 +340,16 @@ describe("AR-01 Domain, SQLite Repository, and 6-page PDF Generator", () => {
     const deduped = mergeApplicationsIntoStations(mergedPending, [revised]);
     expect(deduped).toHaveLength(1);
 
-    // Verify PDPA location masking shifts true coordinates deterministically & preserves propagation tiers
+    // Verify PDPA map display keeps exact center, assigns deterministic varied radius, & preserves propagation tiers
     expect(mergedPending[0].propagationTiers?.length).toBeGreaterThan(0);
     const maskedA = applyPdpaLocationPrivacy(mergedPending, 4.5);
     const maskedB = applyPdpaLocationPrivacy(mergedPending, 4.5);
     expect(maskedA[0].locationMasked).toBe(true);
-    expect(maskedA[0].privacyRadiusKm).toBe(4.5);
-    expect(maskedA[0].latitude).not.toBe(mergedPending[0].latitude);
-    expect(maskedA[0].latitude).toBe(maskedB[0].latitude);
-    expect(maskedA[0].longitude).toBe(maskedB[0].longitude);
+    expect(maskedA[0].latitude).toBe(mergedPending[0].latitude);
+    expect(maskedA[0].longitude).toBe(mergedPending[0].longitude);
+    expect(maskedA[0].privacyRadiusKm).toBe(maskedB[0].privacyRadiusKm);
+    expect(maskedA[0].privacyRadiusKm).toBeGreaterThanOrEqual(2.9);
+    expect(maskedA[0].privacyRadiusKm).toBeLessThanOrEqual(6.8);
     expect(maskedA[0].propagationTiers?.length).toBeGreaterThan(0);
   });
 });
