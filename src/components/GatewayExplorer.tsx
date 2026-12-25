@@ -35,6 +35,7 @@ import { GatewayMapCanvas } from "./GatewayMapCanvas";
 import { StationDetailDrawer } from "./StationDetailDrawer";
 import { StationTableView } from "./StationTableView";
 import { SummaryView } from "./SummaryView";
+import { ThemeSelector } from "./theme/ThemeSelector";
 
 type ViewMode = "map" | "table" | "summary";
 
@@ -801,22 +802,11 @@ export function GatewayExplorer({
               )}
 
               <div className="px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                การแสดงผล
+                ธีมและการแสดงผล
               </div>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <span className="flex items-center gap-3">
-                  {isDark ? (
-                    <Sun className="w-4 h-4 text-amber-400" />
-                  ) : (
-                    <Moon className="w-4 h-4" />
-                  )}
-                  <span>{isDark ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด"}</span>
-                </span>
-              </button>
+              <div className="px-1">
+                <ThemeSelector onDarkModeChange={setIsDark} />
+              </div>
             </nav>
 
             <div className="p-3 border-t border-slate-200 dark:border-slate-800 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

@@ -12,6 +12,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { ThemeSelector } from "@/components/theme/ThemeSelector";
 
 interface MobileHamburgerMenuProps {
   currentUser?: { name: string; role: string } | null;
@@ -118,6 +119,10 @@ export function MobileHamburgerMenu({
                   <span>หน้าเจ้าหน้าที่ / Admin</span>
                 </Link>
               )}
+
+              <div className="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800">
+                <ThemeSelector />
+              </div>
             </nav>
 
             <div className="p-3 border-t border-slate-200 dark:border-slate-800 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

@@ -1,6 +1,11 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import {
+  DEFAULT_COLOR_THEME,
+  isValidColorTheme,
+  type ColorThemeId,
+} from "@/domain/themes";
 import { ensureDataDir, getDataDir } from "./data-dir";
 
 export type ToggleableColumnKey =
@@ -32,6 +37,7 @@ export interface PublicSiteConfig {
     title: string;
     subtitle: string;
     reportIssueUrl: string;
+    defaultColorTheme: ColorThemeId;
   };
   map: {
     defaultBasemap: DefaultBasemapSetting;
@@ -188,6 +194,7 @@ function getDefaultConfig(): StoredSystemConfig {
       title: "GatewayMap",
       subtitle: "สถานีเชื่อมโยงโครงข่ายวิทยุสมัครเล่นประเทศไทย",
       reportIssueUrl: "",
+      defaultColorTheme: DEFAULT_COLOR_THEME,
     },
     map: {
       defaultBasemap: "auto",
@@ -575,6 +582,11 @@ export function saveAdminConfig(input: AdminConfigUpdateInput): AdminSafeConfigV
         input.site?.reportIssueUrl !== undefined
           ? input.site.reportIssueUrl.trim()
           : current.site.reportIssueUrl,
+      defaultColorTheme:
+        input.site?.defaultColorTheme !== undefined &&
+        isValidColorTheme(input.site.defaultColorTheme)
+          ? input.site.defaultColorTheme
+          : current.site.defaultColorTheme,
     },
     map: {
       defaultBasemap: input.map?.defaultBasemap ?? current.map.defaultBasemap,

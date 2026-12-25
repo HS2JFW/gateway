@@ -35,6 +35,11 @@ import type { StationApplicationRecord } from "@/domain/ar01-types";
 import { getNetworkColor } from "@/domain/colors";
 import { stationsToCsv } from "@/domain/csv";
 import type { GatewayDataset } from "@/domain/types";
+import {
+  COLOR_THEMES,
+  type ColorThemeId,
+} from "@/domain/themes";
+import { ThemeSelector } from "@/components/theme/ThemeSelector";
 import { AdminApplicationsTab } from "./AdminApplicationsTab";
 import { AdminAuthEmailTab } from "./AdminAuthEmailTab";
 import { AdminUsersTab } from "./AdminUsersTab";
@@ -475,7 +480,8 @@ export function AdminDashboard({
               </div>
             )}
 
-              <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                <ThemeSelector />
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -1030,6 +1036,59 @@ export function AdminDashboard({
                   placeholder="https://forms.gle/..."
                   className={inputClass}
                 />
+              </div>
+
+              <div className="md:col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <label className="block text-xs font-bold">
+                  ธีมสีเริ่มต้นของเว็บไซต์ (2027 Palette)
+                </label>
+                <p className="text-[11px] text-slate-500">
+                  ใช้เป็นสีเริ่มต้นสำหรับผู้เข้าชมใหม่ (ผู้ใช้สามารถเลือกเปลี่ยนธีมเองได้จากเมนู 3 ขีด)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {COLOR_THEMES.map((t) => {
+                    const active = config.site.defaultColorTheme === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          setConfig({
+                            ...config,
+                            site: {
+                              ...config.site,
+                              defaultColorTheme: t.id as ColorThemeId,
+                            },
+                          });
+                          document.documentElement.setAttribute(
+                            "data-color-theme",
+                            t.id,
+                          );
+                        }}
+                        className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition ${
+                          active
+                            ? "border-blue-500 bg-blue-50/70 dark:bg-blue-950/40 ring-2 ring-blue-500/20"
+                            : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                        }`}
+                      >
+                        <span
+                          className="w-6 h-6 rounded-lg shrink-0 shadow-xs mt-0.5"
+                          style={{
+                            background: `linear-gradient(135deg, ${t.swatch}, ${t.accent})`,
+                          }}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {t.name}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                            {t.tagline}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
