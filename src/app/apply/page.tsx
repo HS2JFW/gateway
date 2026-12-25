@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ApplyPage(props: {
-  searchParams: Promise<{ edit?: string }>;
+  searchParams: Promise<{ edit?: string; renew?: string }>;
 }) {
   const [provinces, sessionUser, searchParams] = await Promise.all([
     Promise.resolve(getAllThaiProvinces()),
@@ -29,6 +29,51 @@ export default async function ApplyPage(props: {
   ]);
 
   const editRef = searchParams?.edit?.trim() || "";
+  const renewRef = searchParams?.renew?.trim() || "";
+
+  if (renewRef) {
+    if (!sessionUser) {
+      redirect(`/login?next=${encodeURIComponent(`/apply?renew=${renewRef}`)}`);
+    }
+    const found = getStationApplicationByRef(renewRef);
+    const canRenew =
+      found &&
+      (sessionUser.role === "admin" ||
+        isApplicationOwnedByUser(sessionUser, found.record)) &&
+      found.record.status === "license_issued";
+
+    if (canRenew) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      return (
+        <Ar01FormWizard
+          provinces={provinces}
+          initialUser={{
+            name: sessionUser.name,
+            email: sessionUser.email,
+            callsign: sessionUser.callsign,
+            role: sessionUser.role,
+          }}
+          renewFrom={{
+            referenceCode: found.record.referenceCode,
+            stationCallsign:
+              found.record.license?.stationCallsign ||
+              found.record.payload.applicantCallsign,
+            licenseNumber: found.record.license?.licenseNumber || "",
+            expireDate: found.record.license?.licenseExpireDate || "",
+            payload: {
+              ...found.record.payload,
+              reason: "renewal",
+              expectedFrequency1:
+                found.record.license?.assignedFrequency ||
+                found.record.payload.expectedFrequency1,
+              submittedDateIso: todayIso,
+            },
+          }}
+        />
+      );
+    }
+  }
+
   if (editRef) {
     if (!sessionUser) {
       redirect(`/login?next=${encodeURIComponent(`/apply?edit=${editRef}`)}`);

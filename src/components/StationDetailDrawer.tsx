@@ -21,6 +21,7 @@ import {
 import { ApprovalProgressBar } from "@/components/workflow/ApprovalProgressBar";
 import { APPLICATION_STATUS_LABELS } from "@/domain/ar01-types";
 import { getNetworkColor, getStatusBadgeClass } from "@/domain/colors";
+import { evaluateLicenseExpiry } from "@/domain/license-expiry";
 import type { GatewayStation } from "@/domain/types";
 
 interface StationDetailDrawerProps {
@@ -56,6 +57,16 @@ export function StationDetailDrawer({
 
   const networkColor = getNetworkColor(station.linkedNetwork, networkColors);
   const statusBadge = getStatusBadgeClass(station.status);
+  const licenseExpiry = evaluateLicenseExpiry(
+    station.licenseExpireDateIso ||
+      station.licenseExpireDateRaw ||
+      station.application?.licenseExpireDate,
+  );
+  const showExpiryAlert =
+    licenseExpiry.state === "expired" ||
+    licenseExpiry.state === "expiring_7" ||
+    licenseExpiry.state === "expiring_30" ||
+    licenseExpiry.state === "expiring_90";
 
   const copyToClipboard = async (value: string, fieldName: string) => {
     try {
@@ -103,6 +114,17 @@ export function StationDetailDrawer({
             >
               {station.status}
             </span>
+            {showExpiryAlert && (
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
+                  licenseExpiry.state === "expired"
+                    ? "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800"
+                    : "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800"
+                }`}
+              >
+                {licenseExpiry.label}
+              </span>
+            )}
           </div>
           {station.callsign === "E25??" &&
             station.keeper &&

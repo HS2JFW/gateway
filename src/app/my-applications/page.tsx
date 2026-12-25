@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Download, Edit3, FileCheck2, FileText, Lock, Plus } from "lucide-react";
+import { ArrowLeft, Download, Edit3, FileCheck2, FileText, Lock, Plus, RefreshCw } from "lucide-react";
 import { listApplicationsForUser } from "@/data/applications-repo";
 import { getCurrentSessionUser } from "@/data/session";
 import { LogoutButton } from "@/components/auth/LogoutButton";
@@ -12,6 +12,7 @@ import {
   formatThaiBuddhistDate,
   type ApplicationStatus,
 } from "@/domain/ar01-types";
+import { evaluateLicenseExpiry } from "@/domain/license-expiry";
 
 export const dynamic = "force-dynamic";
 
@@ -147,28 +148,67 @@ export default async function MyApplicationsPage() {
                   <ApprovalProgressBar status={app.status} />
                 </div>
 
-                {app.license && (
-                  <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3 text-xs grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div>
-                      <span className="text-slate-500">เลขที่ใบอนุญาต: </span>
-                      <strong className="font-mono">
-                        {app.license.licenseNumber || "-"}
-                      </strong>
+                {app.license && (() => {
+                  const expiry = evaluateLicenseExpiry(app.license.licenseExpireDate);
+                  const isAlert =
+                    expiry.state === "expired" ||
+                    expiry.state === "expiring_7" ||
+                    expiry.state === "expiring_30" ||
+                    expiry.state === "expiring_90";
+                  return (
+                    <div
+                      className={`rounded-xl border p-3 text-xs space-y-2.5 ${
+                        expiry.state === "expired"
+                          ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900"
+                          : isAlert
+                            ? "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900"
+                            : "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900"
+                      }`}
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div>
+                          <span className="text-slate-500">เลขที่ใบอนุญาต: </span>
+                          <strong className="font-mono">
+                            {app.license.licenseNumber || "-"}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">ความถี่ที่ได้รับอนุญาต: </span>
+                          <strong className="font-mono">
+                            {app.license.assignedFrequency || "-"}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">วันหมดอายุ: </span>
+                          <strong>
+                            {formatThaiBuddhistDate(app.license.licenseExpireDate) || "-"}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            expiry.state === "expired"
+                              ? "text-rose-700 dark:text-rose-300"
+                              : isAlert
+                                ? "text-amber-800 dark:text-amber-300"
+                                : "text-emerald-700 dark:text-emerald-300"
+                          }`}
+                        >
+                          {expiry.label || "ใบอนุญาตมีผลใช้งาน"}
+                        </span>
+                        <Link
+                          href={`/apply?renew=${encodeURIComponent(app.referenceCode)}`}
+                          className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold transition"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>ยื่นต่ออายุใบอนุญาต (AR-01)</span>
+                        </Link>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-slate-500">ความถี่ที่ได้รับอนุญาต: </span>
-                      <strong className="font-mono">
-                        {app.license.assignedFrequency || "-"}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500">วันหมดอายุ: </span>
-                      <strong>
-                        {formatThaiBuddhistDate(app.license.licenseExpireDate) || "-"}
-                      </strong>
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             ))}
           </div>

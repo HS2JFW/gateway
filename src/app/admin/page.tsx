@@ -3,6 +3,7 @@ import { listApplicationsForUser } from "@/data/applications-repo";
 import { getAdminSafeConfigView } from "@/data/config-store";
 import { listCoverageOverlays } from "@/data/coverage-loader";
 import { listFeedbackItems } from "@/data/feedback-repo";
+import { maybeTriggerDailyLicenseExpiryCheck } from "@/data/license-expiry-service";
 import { getCurrentSessionUser } from "@/data/session";
 import { getGatewayDataset } from "@/data/sheets-repository";
 import { getAllThaiProvinces } from "@/data/thai-address";
@@ -21,6 +22,9 @@ export default async function AdminPage() {
   if (user.role === "applicant") {
     redirect("/my-applications");
   }
+
+  // Run lightweight daily expiry reminder check in background (at most once per 24h)
+  maybeTriggerDailyLicenseExpiryCheck();
 
   const isSuperAdmin = user.role === "admin";
   const config = getAdminSafeConfigView();

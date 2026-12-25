@@ -118,6 +118,14 @@ export function getAppDb(): DatabaseSync {
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_key, is_read, id DESC);
+
+    CREATE TABLE IF NOT EXISTS license_expiry_reminders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reference_code TEXT NOT NULL,
+      tier TEXT NOT NULL,
+      sent_at TEXT NOT NULL,
+      UNIQUE(reference_code, tier)
+    );
   `);
 
   // Safe additive migrations for existing station_applications tables

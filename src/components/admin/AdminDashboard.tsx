@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
+  CalendarClock,
   CheckCircle2,
   Columns3,
   Database,
@@ -45,12 +46,14 @@ import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { ThemeSelector } from "@/components/theme/ThemeSelector";
 import { AdminApplicationsTab } from "./AdminApplicationsTab";
 import { AdminAuthEmailTab } from "./AdminAuthEmailTab";
+import { AdminExpiringTab } from "./AdminExpiringTab";
 import { AdminFeedbackTab } from "./AdminFeedbackTab";
 import { AdminUsersTab } from "./AdminUsersTab";
 
 type AdminTab =
   | "sheets"
   | "applications"
+  | "expiring"
   | "feedback"
   | "users"
   | "auth_email"
@@ -437,6 +440,11 @@ export function AdminDashboard({
                         FileText,
                       ],
                       [
+                        "expiring",
+                        "ใบอนุญาตใกล้หมดอายุ",
+                        CalendarClock,
+                      ],
+                      [
                         "feedback",
                         `Feedback ผู้ใช้ (${initialFeedback.length})`,
                         MessageSquare,
@@ -534,6 +542,16 @@ export function AdminDashboard({
               สถานะการโหลดข้อมูลล่าสุด: {datasetError}
             </div>
           )}
+
+        {/* TAB: Expiring Licenses */}
+        {isSuperAdmin && activeTab === "expiring" && (
+          <AdminExpiringTab
+            applications={initialApplications}
+            stations={dataset?.stations ?? []}
+            isSuperAdmin={isSuperAdmin}
+            onNotify={showToast}
+          />
+        )}
 
         {/* TAB: User Feedback (Super Admin only) */}
         {isSuperAdmin && activeTab === "feedback" && (

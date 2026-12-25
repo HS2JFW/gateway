@@ -143,17 +143,30 @@ interface Ar01FormWizardProps {
     payload: Ar01FormPayload;
     revisionNote: string;
   } | null;
+  renewFrom?: {
+    referenceCode: string;
+    stationCallsign: string;
+    licenseNumber: string;
+    expireDate: string;
+    payload: Ar01FormPayload;
+  } | null;
 }
 
 export function Ar01FormWizard({
   provinces,
   initialUser,
   editApplication,
+  renewFrom,
 }: Ar01FormWizardProps) {
   const isRevisionMode = Boolean(editApplication);
+  const isRenewalMode = Boolean(renewFrom);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<Ar01FormPayload>(() =>
-    editApplication ? editApplication.payload : createEmptyForm(),
+    editApplication
+      ? editApplication.payload
+      : renewFrom
+        ? renewFrom.payload
+        : createEmptyForm(),
   );
   const [honeypot, setHoneypot] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -166,9 +179,9 @@ export function Ar01FormWizard({
   const [hydrated, setHydrated] = useState(false);
   const [showSignaturePad, setShowSignaturePad] = useState(false);
 
-  // Restore draft from localStorage (skip when editing an NBTC-returned application)
+  // Restore draft from localStorage (skip when editing or renewing from an existing application)
   useEffect(() => {
-    if (isRevisionMode) {
+    if (isRevisionMode || isRenewalMode) {
       setHydrated(true);
       return;
     }
@@ -383,7 +396,9 @@ export function Ar01FormWizard({
               <div className="text-sm font-bold truncate">
                 {editApplication
                   ? `แก้ไขแบบ AR-01 (${editApplication.referenceCode})`
-                  : "ยื่นแบบ AR-01"}
+                  : renewFrom
+                    ? `ยื่นต่ออายุใบอนุญาต (${renewFrom.stationCallsign})`
+                    : "ยื่นแบบ AR-01"}
               </div>
               <div className="text-[11px] text-blue-600 dark:text-blue-400 font-medium truncate">
                 ขั้นที่ {step}/{STEPS.length} · {STEPS[step - 1]?.title}
@@ -402,6 +417,17 @@ export function Ar01FormWizard({
             </button>
           )}
         </div>
+
+        {renewFrom && (
+          <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 p-4 text-xs text-blue-900 dark:text-blue-200 space-y-1">
+            <div className="font-bold">
+              โหมดยื่นต่ออายุใบอนุญาตสถานี {renewFrom.stationCallsign} (ดึงข้อมูลจาก {renewFrom.referenceCode})
+            </div>
+            <div className="text-[11px] text-blue-700 dark:text-blue-300">
+              ระบบดึงข้อมูลเดิมทั้งหมดและเลือกเหตุผล &ldquo;ขออนุญาต กรณีใบอนุญาตเดิมหมดอายุ&rdquo; ให้อัตโนมัติแล้ว กรุณาตรวจสอบข้อมูลและกดส่งคำขอใหม่
+            </div>
+          </div>
+        )}
 
         {editApplication && (
           <div className="rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900 p-4 text-xs text-orange-900 dark:text-orange-200 space-y-1">

@@ -381,6 +381,70 @@ export async function notifyNbtcApplicantRevised(
   }
 }
 
+export async function notifyLicenseExpiring(
+  record: StationApplicationRecord,
+  daysRemaining: number,
+  tierLabel: string,
+): Promise<MailResult> {
+  const setup = createTransporter();
+  if (!setup) {
+    return { sent: false, recipients: [], error: "SMTP ยังไม่ได้ตั้งค่า" };
+  }
+
+  const associations = findAssociationsForProvince(
+    record.payload.stationProvince,
+  );
+  const recipients = uniqueEmails([
+    record.payload.email,
+    ...associations.map((a) => a.associationEmail || a.email),
+    setup.smtp.adminNotifyEmail,
+  ]);
+
+  if (recipients.length === 0) {
+    return { sent: false, recipients: [], error: "ไม่พบอีเมลผู้รับแจ้งเตือน" };
+  }
+
+  const baseUrl = getDecryptedOAuthConfig().publicBaseUrl;
+  const renewUrl = `${baseUrl}/apply?renew=${encodeURIComponent(record.referenceCode)}`;
+  const callsign =
+    record.license?.stationCallsign || record.payload.applicantCallsign;
+  const expireThai =
+    formatThaiBuddhistDate(record.license?.licenseExpireDate) || "-";
+  const statusText =
+    daysRemaining < 0
+      ? `หมดอายุแล้ว ${Math.abs(daysRemaining)} วัน`
+      : daysRemaining === 0
+        ? "หมดอายุวันนี้"
+        : `เหลือเวลาอีก ${daysRemaining} วัน`;
+
+  try {
+    await setup.transporter.sendMail({
+      from: `"${setup.smtp.fromName}" <${setup.smtp.fromEmail}>`,
+      to: recipients.join(", "),
+      subject: `[แจ้งเตือนใบอนุญาต${daysRemaining < 0 ? "หมดอายุแล้ว" : "ใกล้หมดอายุ"}] ${callsign} (${statusText})`,
+      text: [
+        `แจ้งเตือนอายุใบอนุญาตสถานีเชื่อมโยงโครงข่ายอื่น (${tierLabel})`,
+        ``,
+        `สัญญาณเรียกขานสถานี: ${callsign}`,
+        `จังหวัด: ${record.payload.stationProvince}`,
+        `เลขที่ใบอนุญาต: ${record.license?.licenseNumber || "-"}`,
+        `วันหมดอายุใบอนุญาต: ${expireThai} (${statusText})`,
+        `เลขที่คำขอเดิม: ${record.referenceCode}`,
+        ``,
+        `ท่านสามารถยื่นคำขอต่ออายุใบอนุญาต (แบบ AR-01) โดยดึงข้อมูลเดิมอัตโนมัติได้ที่:`,
+        renewUrl,
+      ].join("\n"),
+    });
+    return { sent: true, recipients };
+  } catch (err) {
+    return {
+      sent: false,
+      recipients,
+      error: err instanceof Error ? err.message : "ส่งอีเมลแจ้งเตือนไม่สำเร็จ",
+    };
+  }
+}
+
 export async function notifyAdminNewFeedback(
   item: FeedbackRecord,
 ): Promise<MailResult> {
