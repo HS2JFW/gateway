@@ -139,8 +139,25 @@ export function MobileHamburgerMenu({
                 <span>ส่ง Feedback / แจ้งปัญหา</span>
               </button>
 
-              <div className="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
                 <ThemeSelector />
+                <div className="px-2 flex items-center gap-2 text-[11px] text-slate-500">
+                  <Link
+                    href="/privacy"
+                    onClick={() => setOpen(false)}
+                    className="hover:text-blue-600 dark:hover:text-blue-400"
+                  >
+                    Privacy
+                  </Link>
+                  <span>·</span>
+                  <Link
+                    href="/terms"
+                    onClick={() => setOpen(false)}
+                    className="hover:text-blue-600 dark:hover:text-blue-400"
+                  >
+                    Terms of Service
+                  </Link>
+                </div>
               </div>
             </nav>
 

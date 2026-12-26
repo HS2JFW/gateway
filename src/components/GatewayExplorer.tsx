@@ -825,6 +825,24 @@ export function GatewayExplorer({
               <div className="px-1">
                 <ThemeSelector onDarkModeChange={setIsDark} />
               </div>
+
+              <div className="px-3 pt-3 flex items-center gap-2 text-[11px] text-slate-500">
+                <Link
+                  href="/privacy"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="hover:text-blue-600 dark:hover:text-blue-400"
+                >
+                  Privacy
+                </Link>
+                <span>·</span>
+                <Link
+                  href="/terms"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="hover:text-blue-600 dark:hover:text-blue-400"
+                >
+                  Terms of Service
+                </Link>
+              </div>
             </nav>
 
             <div className="p-3 border-t border-slate-200 dark:border-slate-800 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { getPublicSiteConfig } from "@/data/config-store";
+import { SiteFooter } from "@/components/nav/SiteFooter";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -58,6 +59,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
         {children}
+        <SiteFooter />
       </body>
     </html>
   );
